@@ -1,0 +1,91 @@
+.rl-hero {
+  padding-bottom: 24rpx;
+}
+
+.col-head {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin-bottom: 16rpx;
+}
+
+.col-avatar {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  color: #FFFFFF;
+  font-size: 22rpx;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8rpx;
+  flex-shrink: 0;
+}
+
+.col-title {
+  display: block;
+  font-size: 36rpx;
+  font-weight: 800;
+  color: #1F2430;
+}
+
+.col-followers {
+  display: block;
+  font-size: 23rpx;
+  color: #7D5E5A;
+  margin-top: 6rpx;
+}
+
+.col-intro {
+  display: block;
+  font-size: 24rpx;
+  color: #4B5563;
+  line-height: 1.6;
+}
+
+.art-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 24rpx;
+}
+
+.art-left {
+  flex: 1;
+}
+
+.art-title {
+  display: block;
+  font-size: 29rpx;
+  font-weight: 700;
+  color: #1F2430;
+  line-height: 1.45;
+}
+
+.art-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 22rpx;
+  color: #9CA3AF;
+  margin-top: 18rpx;
+}
+
+.art-cover {
+  width: 176rpx;
+  height: 112rpx;
+  border-radius: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cover-text {
+  color: #FFFFFF;
+  font-size: 26rpx;
+  font-weight: 900;
+  letter-spacing: 2rpx;
+}

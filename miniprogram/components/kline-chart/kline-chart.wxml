@@ -1,0 +1,20 @@
+<view class="chart-wrap">
+  <view class="chart-legend">
+    <block wx:if="{{mode === 'shiquanshimei'}}">
+      <text class="lg-item" style="color:#E83838">● 红色关注</text>
+      <text class="lg-item" style="color:#8B5CF6">● 紫色减仓</text>
+      <text class="lg-item" style="color:#F59E0B">● 黄色离场</text>
+      <text class="lg-item" style="color:#2563EB">— MA5</text>
+    </block>
+    <block wx:else>
+      <text class="lg-item" style="color:#E83838">— 快线EMA8</text>
+      <text class="lg-item" style="color:#2563EB">— 慢线EMA21</text>
+      <text class="lg-item" style="color:#F97316">▓ 趋势通道</text>
+    </block>
+  </view>
+  <canvas type="2d" id="klineCanvas" class="kline-canvas"></canvas>
+  <view class="chart-foot" wx:if="{{chipPressure && stopLoss}}">
+    <text class="foot-tag foot-res">筹码压力 ¥{{chipPressure}}</text>
+    <text class="foot-tag foot-stop">建议止损 ¥{{stopLoss}}</text>
+  </view>
+</view>

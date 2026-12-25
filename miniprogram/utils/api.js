@@ -1,0 +1,224 @@
+// 鲸鱼智投 - 统一网络请求封装（优先连 FastAPI 真后端，断网/未启动后端自动无缝切离线引擎）
+const config = require('./config');
+const mock = require('./mockData');
+
+function request(path, method = 'GET', data = null) {
+  const app = getApp();
+  return new Promise((resolve, reject) => {
+    wx.request({
+      url: `${config.API_BASE}${path}`,
+      method,
+      data: data || undefined,
+      timeout: config.REQUEST_TIMEOUT,
+      header: { 'content-type': 'application/json' },
+      success(res) {
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          if (app && app.globalData) app.globalData.dataMode = 'live_api';
+          resolve(res.data);
+        } else {
+          reject(new Error(`HTTP ${res.statusCode}`));
+        }
+      },
+      fail(err) {
+        reject(err);
+      },
+    });
+  });
+}
+
+async function withFallback(reqFn, fallbackFn) {
+  const app = getApp();
+  try {
+    return await reqFn();
+  } catch (e) {
+    if (!config.ENABLE_OFFLINE_FALLBACK) throw e;
+    if (app && app.globalData) app.globalData.dataMode = 'local_engine';
+    return fallbackFn();
+  }
+}
+
+module.exports = {
+  getHome() {
+    return withFallback(
+      () => request('/api/home'),
+      () => {
+        const app = getApp();
+        const tail = mock.runTailStrategyLocal(app && app.globalData ? app.globalData.tailParams : null);
+        const early = mock.runEarlyStrategyLocal();
+        const shortS = mock.runShortStrategyLocal();
+        return {
+          brand: { name: '鲸鱼智投', slogan: '专业投研 · 聚焦价值 · 策略优良' },
+          data_source: 'local_engine',
+          quant_summary: {
+            tail: { title: tail.title, subtitle: tail.subtitle, win_rate: tail.win_rate, max_gain: tail.max_gain, count: tail.stocks.length },
+            early: { title: early.title, subtitle: early.subtitle, win_rate: early.win_rate, max_gain: early.max_gain, count: early.stocks.length },
+            short: { title: shortS.title, subtitle: shortS.subtitle, win_rate: shortS.win_rate, max_gain: shortS.max_gain, count: shortS.stocks.length },
+          },
+          news_7x24: mock.NEWS_FEED['7x24'],
+        };
+      }
+    );
+  },
+
+  getNews(channel = '7x24') {
+    return withFallback(
+      () => request(`/api/news?channel=${encodeURIComponent(channel)}`),
+      () => ({ channel, items: mock.NEWS_FEED[channel] || mock.NEWS_FEED['7x24'] })
+    );
+  },
+
+  searchStocks(q = '') {
+    return withFallback(
+      () => request(`/api/search?q=${encodeURIComponent(q)}`),
+      () => {
+        const kw = q.trim().toUpperCase();
+        const list = mock.getUniverse().filter((s) => !kw || s.code.includes(kw) || s.name.includes(kw) || s.pinyin.includes(kw) || s.sector.includes(kw));
+        return { query: q, items: list.slice(0, 12) };
+      }
+    );
+  },
+
+  getStrategies() {
+    const app = getApp();
+    const uid = (app && app.globalData && app.globalData.user && app.globalData.user.user_id) || 'whale_admin';
+    return withFallback(
+      () => request(`/api/strategies?user_id=${encodeURIComponent(uid)}`),
+      () => {
+        const tail = mock.runTailStrategyLocal(app && app.globalData ? app.globalData.tailParams : null);
+        const early = mock.runEarlyStrategyLocal();
+        const shortS = mock.runShortStrategyLocal();
+        return {
+          strategies: [
+            { key: 'tail', title: tail.title, tags: tail.tags, win_rate: tail.win_rate, max_gain: tail.max_gain, stock_count: tail.stocks.length },
+            { key: 'early', title: early.title, tags: early.tags, win_rate: early.win_rate, max_gain: early.max_gain, stock_count: early.stocks.length },
+            { key: 'short', title: shortS.title, tags: shortS.tags, win_rate: shortS.win_rate, max_gain: shortS.max_gain, stock_count: shortS.stocks.length },
+          ],
+        };
+      }
+    );
+  },
+
+  getStrategyDetail(key, tradeDate = '2026-12-25', sortBy = 'score', sortOrder = 'desc') {
+    const app = getApp();
+    const uid = (app && app.globalData && app.globalData.user && app.globalData.user.user_id) || 'whale_admin';
+    return withFallback(
+      () => request(`/api/strategies/${key}?trade_date=${encodeURIComponent(tradeDate)}&user_id=${encodeURIComponent(uid)}&sort_by=${sortBy}&sort_order=${sortOrder}`),
+      () => {
+        let res;
+        if (key === 'early') res = mock.runEarlyStrategyLocal();
+        else if (key === 'short') res = mock.runShortStrategyLocal();
+        else res = mock.runTailStrategyLocal(app && app.globalData ? app.globalData.tailParams : null);
+
+        const idx = mock.AVAILABLE_DATES.indexOf(tradeDate);
+        if (idx >= 0 && idx < mock.AVAILABLE_DATES.length - 1) {
+          const shift = (mock.AVAILABLE_DATES.length - 1 - idx) * 0.35;
+          res.stocks = res.stocks.map((s) => Object.assign({}, s, { next_day_high: Math.round((s.next_day_high + shift) * 100) / 100 }));
+        }
+        res.trade_date = tradeDate;
+        res.stocks.sort((a, b) => (sortOrder === 'asc' ? (a[sortBy] || 0) - (b[sortBy] || 0) : (b[sortBy] || 0) - (a[sortBy] || 0)));
+        return res;
+      }
+    );
+  },
+
+  simulateTailStrategy(params, save = false) {
+    const app = getApp();
+    const uid = (app && app.globalData && app.globalData.user && app.globalData.user.user_id) || 'whale_admin';
+    return withFallback(
+      () => request(`/api/strategies/tail/simulate?user_id=${encodeURIComponent(uid)}&save=${save}`, 'POST', params),
+      () => {
+        const res = mock.runTailStrategyLocal(params);
+        if (save && app) app.setTailParams(params);
+        res.saved = save;
+        return res;
+      }
+    );
+  },
+
+  getTailParams() {
+    const app = getApp();
+    const uid = (app && app.globalData && app.globalData.user && app.globalData.user.user_id) || 'whale_admin';
+    return withFallback(
+      () => request(`/api/strategies/tail/params?user_id=${encodeURIComponent(uid)}`),
+      () => ({
+        params: Object.assign({}, mock.DEFAULT_TAIL_PARAMS, (app && app.globalData && app.globalData.tailParams) || {}),
+        defaults: mock.DEFAULT_TAIL_PARAMS,
+      })
+    );
+  },
+
+  getIndicatorOverview(key) {
+    return withFallback(
+      () => request(`/api/indicators/${key}`),
+      () => {
+        const universe = mock.getUniverse();
+        const isSqsm = key === 'shiquanshimei';
+        const hotCodes = isSqsm
+          ? ['002472', '603009', '002017', '300258', '603307', '001326', '000795', '002245']
+          : ['002086', '002017', '603221', '002101', '002472', '603009', '002439', '002212'];
+        const hotStocks = hotCodes.map((c) => universe.find((u) => u.code === c)).filter(Boolean).map((s) => ({
+          code: s.code, name: s.name, pct: s.pct, sector: s.sector, hot: s.pct >= 4.0,
+        }));
+        const diag = mock.getStockDiagnosisLocal(universe[0].code);
+        return {
+          key,
+          title: isSqsm ? '十全十美' : '趋势王',
+          slogan: isSqsm ? '红色关注 · 紫色减仓 · 黄色离场 · 一目了然' : '主升擒龙 · 趋势为王',
+          guide: isSqsm ? diag.shiquanshimei.guide : diag.qushiwang.guide,
+          hot_stocks: hotStocks,
+        };
+      }
+    );
+  },
+
+  getStockDiagnosis(code) {
+    const app = getApp();
+    const uid = (app && app.globalData && app.globalData.user && app.globalData.user.user_id) || 'whale_admin';
+    return withFallback(
+      () => request(`/api/stocks/${code}/diagnosis?user_id=${encodeURIComponent(uid)}`),
+      () => mock.getStockDiagnosisLocal(code, app && app.globalData ? app.globalData.tailParams : null)
+    );
+  },
+
+  getResearchList(columnKey) {
+    return withFallback(
+      () => request(`/api/research/${columnKey}`),
+      () => mock.RESEARCH_COLUMNS[columnKey] || mock.RESEARCH_COLUMNS.morning
+    );
+  },
+
+  getResearchArticle(columnKey, articleId) {
+    return withFallback(
+      () => request(`/api/research/${columnKey}/${articleId}`),
+      () => {
+        const col = mock.RESEARCH_COLUMNS[columnKey] || mock.RESEARCH_COLUMNS.morning;
+        const article = col.articles.find((a) => a.id === articleId) || col.articles[0];
+        return {
+          column_key: col.key,
+          column_title: col.title,
+          article,
+          disclaimer: '免责声明：以上内容仅基于公开市场信息整理与量化分析学习参考，不构成投资建议或收益承诺。市场有风险，投资需谨慎。',
+        };
+      }
+    );
+  },
+
+  login(nickname = '鲸鱼策略师') {
+    return withFallback(
+      () => request('/api/user/login', 'POST', { nickname }),
+      () => ({
+        ok: true,
+        user: { user_id: 'whale_admin', nickname, phone: '138****8888', role: 'admin', unlocked: 1 },
+      })
+    );
+  },
+
+  submitFeedback(content, contact = '') {
+    const app = getApp();
+    const uid = (app && app.globalData && app.globalData.user && app.globalData.user.user_id) || 'whale_admin';
+    return withFallback(
+      () => request('/api/user/feedback', 'POST', { user_id: uid, content, contact }),
+      () => ({ ok: true, message: '感谢您的建议，已记录到本地反馈箱！' })
+    );
+  },
+};

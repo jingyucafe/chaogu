@@ -1,0 +1,103 @@
+<view class="profile-page">
+  <view class="hero-bg profile-hero">
+    <view class="brand-header">
+      <text class="brand-title">鲸鱼智投</text>
+      <text class="brand-slogan">专业投研 · 聚焦价值 · 策略优良</text>
+    </view>
+
+    <!-- 登录/用户信息区 -->
+    <view class="user-row" bindtap="handleAuth">
+      <view class="avatar">🐳</view>
+      <view class="user-info">
+        <text class="user-name">{{user ? user.nickname : '登录 / 注册'}}</text>
+        <text class="user-sub">
+          {{user ? (unlocked ? '已解锁全部量化选股池与8条规则调优' : '登录即可解锁每日选股池') : '点击一键微信登录，同步自选股与量化权限'}}
+        </text>
+      </view>
+      <text class="user-action">{{user ? '退出' : '去登录 ›'}}</text>
+    </view>
+  </view>
+
+  <view class="page-pad">
+    <!-- 我的自选股 -->
+    <view class="card" wx:if="{{watchlist.length > 0}}">
+      <view class="wl-head">
+        <text class="wl-title">⭐ 我的自选股（{{watchlist.length}}）</text>
+        <text class="text-muted" style="font-size:22rpx">点击诊股</text>
+      </view>
+      <view
+        class="wl-row"
+        wx:for="{{watchlist}}"
+        wx:key="code"
+        data-code="{{item.code}}"
+        bindtap="goStock"
+      >
+        <view>
+          <text class="wl-name">{{item.name}}</text>
+          <text class="wl-code">{{item.code}}</text>
+        </view>
+        <view class="wl-right">
+          <text class="wl-price">¥{{item.price}}</text>
+          <text class="wl-pct {{item.pct >= 0 ? 'text-up' : 'text-down'}}">{{item.pct >= 0 ? '+' : ''}}{{item.pct}}%</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 专属优化入口 -->
+    <view class="card menu-card" bindtap="goLab">
+      <view class="menu-left">
+        <text class="menu-icon">🧪</text>
+        <view>
+          <text class="menu-title">策略参数实验室</text>
+          <text class="menu-sub">自定义优化尾盘海选4条 + 复选4条规则</text>
+        </view>
+      </view>
+      <text class="menu-arrow">›</text>
+    </view>
+
+    <!-- 标准功能菜单（完全对应录屏） -->
+    <view class="card menu-card" bindtap="openFeedback">
+      <view class="menu-left">
+        <text class="menu-icon">✍️</text>
+        <text class="menu-title">建议与反馈</text>
+      </view>
+      <text class="menu-arrow">›</text>
+    </view>
+
+    <view class="card menu-card" bindtap="openAbout">
+      <view class="menu-left">
+        <text class="menu-icon">🐳</text>
+        <text class="menu-title">关于我们</text>
+      </view>
+      <text class="menu-arrow">›</text>
+    </view>
+
+    <view class="card menu-card" bindtap="openSettings">
+      <view class="menu-left">
+        <text class="menu-icon">⚙️</text>
+        <view>
+          <text class="menu-title">设置</text>
+          <text class="menu-sub">当前数据源：{{dataMode === 'live_api' ? '已连 FastAPI 后端' : '内置离线量化引擎'}}</text>
+        </view>
+      </view>
+      <text class="menu-arrow">›</text>
+    </view>
+  </view>
+
+  <!-- 建议反馈弹窗 -->
+  <view class="modal-mask" wx:if="{{showFeedback}}" bindtap="closeFeedback">
+    <view class="modal-box" catchtap="noop">
+      <text class="modal-title">建议与反馈</text>
+      <textarea
+        class="fb-input"
+        placeholder="请写下你想新增的选股因子、指标功能或使用建议..."
+        value="{{feedbackText}}"
+        bindinput="onFeedbackInput"
+      />
+      <view class="modal-btns">
+        <view class="btn-outline" bindtap="closeFeedback">取消</view>
+        <view class="btn-primary modal-submit" bindtap="submitFeedback">提交反馈</view>
+      </view>
+    </view>
+  </view>
+</view>

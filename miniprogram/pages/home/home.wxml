@@ -1,0 +1,165 @@
+<view class="home-page">
+  <!-- 顶部品牌柔光区 -->
+  <view class="hero-bg">
+    <view class="brand-header">
+      <view class="brand-title-row">
+        <text class="brand-title">鲸鱼智投</text>
+        <text class="brand-badge" bindtap="goLab">策略实验室 ⚙</text>
+      </view>
+      <text class="brand-slogan">专业投研 · 聚焦价值 · 策略优良</text>
+    </view>
+
+    <!-- 搜索栏 -->
+    <view class="search-bar" bindtap="goSearch">
+      <text class="search-icon">🔍</text>
+      <text class="search-placeholder">搜索股票代码 / 名称 / 简拼 / 板块</text>
+    </view>
+
+    <!-- 投研三大入口：财经早读 / 首席观点 / 龙虎榜复盘 -->
+    <view class="entry-grid">
+      <view class="entry-card" data-key="morning" bindtap="goResearch">
+        <view class="entry-icon icon-book">📖</view>
+        <text class="entry-title">财经早读</text>
+      </view>
+      <view class="entry-card" data-key="chief" bindtap="goResearch">
+        <view class="entry-icon icon-chat">💬</view>
+        <text class="entry-title">首席观点</text>
+      </view>
+      <view class="entry-card" data-key="lhb" bindtap="goResearch">
+        <view class="entry-icon icon-lhb">🏆</view>
+        <text class="entry-title">龙虎榜复盘</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="page-pad">
+    <!-- 量化选股 Bento 卡片区 -->
+    <view class="section-title">
+      <text>量化选股</text>
+      <text class="section-sub" bindtap="goLab">调优8条选股规则 ›</text>
+    </view>
+
+    <view class="quant-bento">
+      <!-- 左侧大卡：尾盘量化选股 -->
+      <view class="bento-left" bindtap="goStrategy" data-key="tail">
+        <view class="bento-laurel">🌿 尾盘量化选股 🌿</view>
+        <text class="bento-desc">尾盘进、早盘出</text>
+        <view class="bento-metrics">
+          <view class="metric-item">
+            <text class="metric-val text-up">{{tail.win_rate}}%</text>
+            <text class="metric-lbl">最新涨跌比</text>
+          </view>
+          <view class="metric-item">
+            <text class="metric-val text-up">{{tail.max_gain}}%</text>
+            <text class="metric-lbl">最大涨跌幅</text>
+          </view>
+        </view>
+        <view class="btn-primary bento-btn">一键选股</view>
+      </view>
+
+      <!-- 右侧两张小卡 -->
+      <view class="bento-right">
+        <view class="bento-small" bindtap="goStrategy" data-key="early">
+          <view>
+            <text class="small-title">早盘量化选股</text>
+            <text class="small-sub">盘前选股、快人一步</text>
+          </view>
+          <text class="small-icon">⚡</text>
+        </view>
+
+        <view class="bento-small bento-small-bottom" bindtap="switchQuantTab">
+          <view>
+            <text class="small-title">量化选股</text>
+            <text class="small-sub">查看全部 ›</text>
+          </view>
+          <text class="small-icon">📊</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 特色指标区 -->
+    <view class="section-title">
+      <text>特色指标</text>
+      <text class="section-sub">点击输入股票一键诊股</text>
+    </view>
+
+    <view class="indicator-banner ind-sqsm" data-key="shiquanshimei" bindtap="goIndicator">
+      <view class="ind-left">
+        <text class="ind-title">十全十美</text>
+        <view class="ind-slogan">
+          <text class="text-up bold">红色</text><text> 关注 · </text>
+          <text class="text-purple bold">紫色</text><text> 减仓 · </text>
+          <text class="text-amber bold">黄色</text><text> 离场</text>
+        </view>
+      </view>
+      <view class="ind-right">
+        <text class="ind-glyph">🧊</text>
+        <text class="ind-arrow">›</text>
+      </view>
+    </view>
+
+    <view class="indicator-banner ind-qsw" data-key="qushiwang" bindtap="goIndicator">
+      <view class="ind-left">
+        <text class="ind-title ind-title-gold">趋势王</text>
+        <view class="ind-slogan">
+          <text class="bold">主升擒龙 · </text>
+          <text class="text-amber bold">趋势为王</text>
+        </view>
+      </view>
+      <view class="ind-right">
+        <text class="ind-glyph">📈</text>
+        <text class="ind-arrow">›</text>
+      </view>
+    </view>
+
+    <!-- 7x24 / 财经 / 公司 / 基金 实时资讯流 -->
+    <view class="news-card card">
+      <view class="news-tabs">
+        <view
+          wx:for="{{newsChannels}}"
+          wx:key="*this"
+          class="news-tab {{activeChannel === item ? 'news-tab-active' : ''}}"
+          data-channel="{{item}}"
+          bindtap="switchNewsChannel"
+        >
+          <text>{{item}}</text>
+          <view wx:if="{{activeChannel === item}}" class="news-tab-bar"></view>
+        </view>
+      </view>
+
+      <!-- 7x24 时间轴电报 -->
+      <block wx:if="{{activeChannel === '7x24'}}">
+        <view class="news-date-head">
+          <text class="date-badge">25</text>
+          <text class="date-text">今天，12月25日，周五</text>
+        </view>
+        <view class="timeline-list">
+          <view class="timeline-item" wx:for="{{newsList}}" wx:key="id">
+            <view class="tl-dot-col">
+              <view class="tl-dot {{item.important ? 'tl-dot-red' : ''}}"></view>
+              <view class="tl-line"></view>
+            </view>
+            <view class="tl-body">
+              <text class="tl-time">{{item.time}}</text>
+              <text class="tl-content {{item.important ? 'tl-important' : ''}}">{{item.content}}</text>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <!-- 财经 / 公司 / 基金 新闻列表 -->
+      <block wx:else>
+        <view class="article-feed">
+          <view class="feed-item" wx:for="{{newsList}}" wx:key="id">
+            <text class="feed-title">{{item.title}}</text>
+            <text class="feed-meta">{{item.source}}  {{item.time}}</text>
+          </view>
+        </view>
+      </block>
+    </view>
+
+    <view class="disclaimer">
+      风险提示：鲸鱼智投所展示的量化模型、指标信号与公开资讯仅供投研学习参考，不构成任何投资建议或收益承诺。
+    </view>
+  </view>
+</view>

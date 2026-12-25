@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "个股深度诊断",
+  "navigationBarBackgroundColor": "#FADDDD",
+  "usingComponents": {
+    "kline-chart": "/components/kline-chart/kline-chart"
+  }
+}

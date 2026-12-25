@@ -1,0 +1,92 @@
+<view class="stock-page" wx:if="{{diag}}">
+  <!-- 顶部行情卡片 -->
+  <view class="hero-bg">
+    <view class="stock-head">
+      <view>
+        <view class="flex-row">
+          <text class="st-name">{{diag.stock.name}}</text>
+          <text class="st-code">{{diag.stock.code}}</text>
+        </view>
+        <text class="st-sector">{{diag.stock.sector}}（板块 {{diag.stock.sector_pct>=0?'+':''}}{{diag.stock.sector_pct}}%）</text>
+      </view>
+      <view class="wl-btn {{inWatchlist ? 'wl-btn-active' : ''}}" bindtap="toggleWatchlist">
+        {{inWatchlist ? '★ 已加自选' : '☆ 加自选'}}
+      </view>
+    </view>
+
+    <view class="price-row">
+      <text class="big-price {{diag.stock.pct>=0?'text-up':'text-down'}}">{{diag.stock.price}}</text>
+      <text class="big-pct {{diag.stock.pct>=0?'text-up':'text-down'}}">{{diag.stock.pct>=0?'+':''}}{{diag.stock.pct}}%</text>
+      <view class="score-pill">综合体检 {{diag.review.score}} 分</view>
+    </view>
+
+    <view class="kv-grid">
+      <view class="kv-box">
+        <text class="kv-lbl">量比</text>
+        <text class="kv-val">{{diag.stock.volume_ratio}}</text>
+      </view>
+      <view class="kv-box">
+        <text class="kv-lbl">换手率</text>
+        <text class="kv-val">{{diag.stock.turnover}}%</text>
+      </view>
+      <view class="kv-box">
+        <text class="kv-lbl">流通市值</text>
+        <text class="kv-val">{{diag.stock.market_cap}}亿</text>
+      </view>
+      <view class="kv-box">
+        <text class="kv-lbl">成交额</text>
+        <text class="kv-val">{{diag.stock.amount}}亿</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="page-pad">
+    <!-- 指标切换：十全十美 vs 趋势王 -->
+    <view class="card chart-card">
+      <view class="mode-tabs">
+        <view class="mode-tab {{mode==='shiquanshimei'?'mode-active':''}}" data-mode="shiquanshimei" bindtap="switchMode">
+          十全十美指标
+        </view>
+        <view class="mode-tab {{mode==='qushiwang'?'mode-active':''}}" data-mode="qushiwang" bindtap="switchMode">
+          趋势王主升通道
+        </view>
+      </view>
+
+      <!-- 当前指标结论条 -->
+      <view class="signal-bar" wx:if="{{mode==='shiquanshimei'}}">
+        <text class="sig-badge" style="background:{{diag.shiquanshimei.current.color}}">{{diag.shiquanshimei.current.label}}</text>
+        <text class="sig-desc">{{diag.shiquanshimei.current.reason}}</text>
+      </view>
+      <view class="signal-bar" wx:else>
+        <text class="sig-badge" style="background:{{diag.qushiwang.current.color}}">{{diag.qushiwang.current.label}} · {{diag.qushiwang.current.score}}分</text>
+        <text class="sig-desc">快线 {{diag.qushiwang.current.fast}} / 慢线 {{diag.qushiwang.current.slow}} · 上轨 {{diag.qushiwang.current.upper}}</text>
+      </view>
+
+      <!-- 原生 Canvas K 线叠加图 -->
+      <kline-chart
+        klines="{{diag.klines}}"
+        sqsmSeries="{{diag.shiquanshimei.series}}"
+        qswSeries="{{diag.qushiwang.series}}"
+        mode="{{mode}}"
+        chipPressure="{{diag.review.chip_pressure}}"
+        stopLoss="{{diag.review.stop_loss}}"
+      />
+    </view>
+
+    <!-- 复选 4 维实战体检报告（完全落地手写笔记复选4条！） -->
+    <view class="card">
+      <view class="sec-head">🛡 复选 4 维实战防坑体检</view>
+      <view class="dim-item" wx:for="{{diag.review.dimensions}}" wx:key="key">
+        <view class="flex-between">
+          <text class="dim-title">{{item.title}}</text>
+          <text class="dim-status {{item.passed ? 'st-ok' : 'st-warn'}}">{{item.passed ? '✔ 通过' : '⚠ 预警'}}</text>
+        </view>
+        <text class="dim-detail">{{item.detail}}</text>
+      </view>
+    </view>
+
+    <view class="disclaimer">
+      风险提示：以上 K 线信号、筹码压力位与建议止损价均由量化模型自动测算，仅供学习复盘参考，不构成买卖建议。
+    </view>
+  </view>
+</view>

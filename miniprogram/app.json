@@ -1,0 +1,63 @@
+{
+  "pages": [
+    "pages/home/home",
+    "pages/quant/quant",
+    "pages/early/early",
+    "pages/late/late",
+    "pages/profile/profile",
+    "pages/strategy-detail/strategy-detail",
+    "pages/strategy-lab/strategy-lab",
+    "pages/indicator/indicator",
+    "pages/stock-detail/stock-detail",
+    "pages/research-list/research-list",
+    "pages/research-detail/research-detail",
+    "pages/search/search"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#FADDDD",
+    "navigationBarTitleText": "鲸鱼智投",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F5F6FA"
+  },
+  "tabBar": {
+    "color": "#525866",
+    "selectedColor": "#E53935",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/home/home",
+        "text": "首页",
+        "iconPath": "images/tab-home.png",
+        "selectedIconPath": "images/tab-home-active.png"
+      },
+      {
+        "pagePath": "pages/quant/quant",
+        "text": "量化选股",
+        "iconPath": "images/tab-quant.png",
+        "selectedIconPath": "images/tab-quant-active.png"
+      },
+      {
+        "pagePath": "pages/early/early",
+        "text": "早盘选股",
+        "iconPath": "images/tab-early.png",
+        "selectedIconPath": "images/tab-early-active.png"
+      },
+      {
+        "pagePath": "pages/late/late",
+        "text": "尾盘选股",
+        "iconPath": "images/tab-late.png",
+        "selectedIconPath": "images/tab-late-active.png"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "个人中心",
+        "iconPath": "images/tab-profile.png",
+        "selectedIconPath": "images/tab-profile-active.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

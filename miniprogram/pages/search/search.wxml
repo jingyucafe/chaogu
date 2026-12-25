@@ -1,0 +1,39 @@
+<view class="search-page">
+  <view class="hero-bg">
+    <view class="search-input-wrap">
+      <text class="ico">🔍</text>
+      <input
+        class="input"
+        focus="true"
+        placeholder="输入代码 / 名称 / 简拼 / 板块（如 000795 / YLH / 机器人）"
+        value="{{query}}"
+        bindinput="onInput"
+      />
+      <text class="clear" wx:if="{{query}}" bindtap="clearInput">✕</text>
+    </view>
+  </view>
+
+  <view class="page-pad">
+    <view class="card">
+      <view class="list-head">{{query ? '搜索结果' : '热门诊股标的'}}</view>
+      <view
+        class="row"
+        wx:for="{{items}}"
+        wx:key="code"
+        data-code="{{item.code}}"
+        bindtap="goStock"
+      >
+        <view>
+          <text class="name">{{item.name}}</text>
+          <text class="meta">{{item.code}} · {{item.sector}} · 市值{{item.market_cap}}亿</text>
+        </view>
+        <view class="right">
+          <text class="price">¥{{item.price}}</text>
+          <text class="pct {{item.pct>=0?'text-up':'text-down'}}">{{item.pct>=0?'+':''}}{{item.pct}}%</text>
+        </view>
+      </view>
+
+      <view wx:if="{{items.length === 0}}" class="empty">未找到匹配标的，试试搜「英洛华」「机器人」或「002」</view>
+    </view>
+  </view>
+</view>

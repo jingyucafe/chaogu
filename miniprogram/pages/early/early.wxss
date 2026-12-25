@@ -1,0 +1,118 @@
+.landing-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6rpx 4rpx 14rpx;
+}
+
+.landing-title {
+  display: block;
+  font-size: 46rpx;
+  font-weight: 900;
+  color: #3D1814;
+}
+
+.landing-sub {
+  display: block;
+  font-size: 25rpx;
+  color: #6B423D;
+  margin-top: 8rpx;
+}
+
+.landing-icon {
+  font-size: 76rpx;
+}
+
+.rank-card {
+  display: flex;
+  align-items: center;
+  gap: 22rpx;
+  padding: 28rpx 26rpx;
+}
+
+.rank-badge {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32rpx;
+  font-weight: 900;
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.rank-1 {
+  background: linear-gradient(135deg, #FBBF24 0%, #D97706 100%);
+  box-shadow: 0 6rpx 16rpx rgba(217, 119, 6, 0.3);
+}
+
+.rank-2 {
+  background: linear-gradient(135deg, #CBD5E1 0%, #64748B 100%);
+}
+
+.rank-3 {
+  background: linear-gradient(135deg, #FDBA74 0%, #B45309 100%);
+}
+
+.rank-body {
+  flex: 1;
+}
+
+.rank-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 26rpx;
+  color: #374151;
+}
+
+.rank-date {
+  color: #6B7280;
+  font-size: 24rpx;
+}
+
+.rank-divider {
+  border-top: 1rpx dashed #E5E7EB;
+  margin: 18rpx 0;
+}
+
+.rank-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.rank-label {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1F2430;
+}
+
+.rank-gain {
+  font-size: 40rpx;
+  font-weight: 900;
+}
+
+.window-box {
+  text-align: center;
+  margin-top: 20rpx;
+}
+
+.window-line {
+  display: block;
+  font-size: 23rpx;
+  color: #6B7280;
+  line-height: 1.7;
+}
+
+.cta-wrap {
+  padding: 12rpx 46rpx 24rpx;
+}
+
+.cta-btn {
+  height: 92rpx;
+  line-height: 92rpx;
+  font-size: 34rpx;
+}

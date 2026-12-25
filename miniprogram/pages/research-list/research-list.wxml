@@ -1,0 +1,33 @@
+<view class="rl-page" wx:if="{{column}}">
+  <view class="hero-bg rl-hero">
+    <view class="col-head">
+      <view class="col-avatar" style="background:{{column.badge_color}}">{{column.title}}</view>
+      <view class="col-meta">
+        <text class="col-title">{{column.title}}</text>
+        <text class="col-followers">{{column.followers}}</text>
+      </view>
+    </view>
+    <text class="col-intro">{{column.intro}}</text>
+  </view>
+
+  <view class="page-pad">
+    <view
+      class="card art-card"
+      wx:for="{{column.articles}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="goArticle"
+    >
+      <view class="art-left">
+        <text class="art-title">{{item.title}}</text>
+        <view class="art-meta">
+          <text>{{item.published_at}}</text>
+          <text>{{item.reads}}阅读</text>
+        </view>
+      </view>
+      <view class="art-cover" style="background:{{column.badge_color}}">
+        <text class="cover-text">{{column.title}}</text>
+      </view>
+    </view>
+  </view>
+</view>

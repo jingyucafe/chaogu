@@ -1,0 +1,46 @@
+<view class="landing-page">
+  <view class="hero-bg">
+    <view class="brand-header">
+      <text class="brand-title">鲸鱼智投</text>
+      <text class="brand-slogan">专业投研 · 聚焦价值 · 策略优良</text>
+    </view>
+
+    <view class="landing-head">
+      <view>
+        <text class="landing-title">早盘量化选股</text>
+        <text class="landing-sub">✔ 盘前选股，快人一步</text>
+      </view>
+      <text class="landing-icon">⚡</text>
+    </view>
+  </view>
+
+  <view class="page-pad">
+    <view class="card rank-card" wx:for="{{showcase}}" wx:key="rank">
+      <view class="rank-badge rank-{{item.rank}}">{{item.rank}}</view>
+      <view class="rank-body">
+        <view class="rank-top">
+          <text class="rank-code">股票代码：{{item.masked_code}}</text>
+          <text class="rank-date">入选日期：{{item.selected_date}}</text>
+        </view>
+        <view class="rank-divider"></view>
+        <view class="rank-bottom">
+          <text class="rank-label">次日最高</text>
+          <text class="rank-gain text-up">+{{item.next_day_high}}%</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="window-box">
+      <text class="window-line">可用时间：交易日 09:25 之后可查看当日股票；</text>
+      <text class="window-line">成分股固定时间：09:25。</text>
+    </view>
+
+    <view class="disclaimer">
+      风险提示：任何产品均具有一定的局限性，仅供参考和学习使用，所涉个股仅做分析展示，不做推荐，不构成投资建议，不做未来收益保证。投资者应该自主决策，风险自担。
+    </view>
+
+    <view class="cta-wrap">
+      <view class="btn-primary cta-btn" bindtap="goDetail">查看今日股票 ›</view>
+    </view>
+  </view>
+</view>

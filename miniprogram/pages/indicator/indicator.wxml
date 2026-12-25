@@ -1,0 +1,83 @@
+<view class="ind-page {{indicatorKey === 'qushiwang' ? 'theme-gold' : 'theme-red'}}">
+  <view class="ind-header">
+    <view class="ind-top-row">
+      <text class="ind-big-title">{{overview.title}}</text>
+      <view class="guide-pill" bindtap="toggleGuide">使用说明 ›</view>
+    </view>
+    <view class="ind-slogan-row">{{overview.slogan}}</view>
+
+    <!-- 股票搜索框 -->
+    <view class="ind-search-box">
+      <text class="s-icon">🔍</text>
+      <input
+        class="s-input"
+        placeholder="股票代码 / 名称 / 简拼（如 000795 / 英洛华）"
+        value="{{query}}"
+        bindinput="onInput"
+        confirm-type="search"
+        bindconfirm="onSearch"
+      />
+      <view class="s-btn" bindtap="onSearch">搜索</view>
+    </view>
+  </view>
+
+  <!-- 即时搜索结果 -->
+  <view class="card search-res-card" wx:if="{{searchResults.length > 0}}">
+    <view
+      class="sr-row"
+      wx:for="{{searchResults}}"
+      wx:key="code"
+      data-code="{{item.code}}"
+      bindtap="goStock"
+    >
+      <view>
+        <text class="sr-name">{{item.name}}</text>
+        <text class="sr-code">{{item.code}} · {{item.sector}}</text>
+      </view>
+      <view class="sr-right">
+        <text class="sr-price">¥{{item.price}}</text>
+        <text class="sr-pct {{item.pct>=0?'text-up':'text-down'}}">{{item.pct>=0?'+':''}}{{item.pct}}%</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 大家都在看（胶囊热股区，还原录屏 01:34 & 01:41） -->
+  <view class="hot-section">
+    <view class="hot-divider">
+      <view class="line"></view>
+      <text class="hot-title">大家都在看</text>
+      <view class="line"></view>
+    </view>
+
+    <view class="hot-tags-wrap">
+      <view
+        class="hot-pill {{item.hot ? 'hot-pill-red' : ''}}"
+        wx:for="{{overview.hot_stocks}}"
+        wx:key="code"
+        data-code="{{item.code}}"
+        bindtap="goStock"
+      >
+        <text class="pill-ico">{{indicatorKey === 'qushiwang' ? '💎' : '🔥'}}</text>
+        <text class="pill-name">{{item.name}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 使用说明说明卡 -->
+  <view class="page-pad" wx:if="{{showGuide}}">
+    <view class="card">
+      <view class="guide-head">{{overview.title}} · 信号使用说明</view>
+      <view class="guide-item" wx:for="{{overview.guide}}" wx:key="title">
+        <view class="guide-dot" style="background:{{item.color}}"></view>
+        <view class="guide-body">
+          <text class="guide-t" style="color:{{item.color}}">{{item.title}}</text>
+          <text class="guide-d">{{item.desc}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="disclaimer">
+    风险提醒：指标、战法存在局限性，信息仅供参考不作为买卖依据，也不做未来收益保证。市场有风险，投资需谨慎。
+  </view>
+</view>

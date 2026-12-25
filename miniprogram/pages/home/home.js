@@ -1,0 +1,69 @@
+const api = require('../../utils/api');
+
+Page({
+  data: {
+    tail: { win_rate: 83.33, max_gain: 3.23 },
+    early: { win_rate: 100.0, max_gain: 5.42 },
+    newsChannels: ['7x24', '财经', '公司', '基金'],
+    activeChannel: '7x24',
+    newsList: [],
+  },
+
+  onShow() {
+    this.loadHome();
+  },
+
+  onPullDownRefresh() {
+    this.loadHome().finally(() => wx.stopPullDownRefresh());
+  },
+
+  async loadHome() {
+    try {
+      const res = await api.getHome();
+      const tail = (res.quant_summary && res.quant_summary.tail) || this.data.tail;
+      const early = (res.quant_summary && res.quant_summary.early) || this.data.early;
+      this.setData({ tail, early });
+      this.loadNews(this.data.activeChannel);
+    } catch (e) {
+      // 忽略异常
+    }
+  },
+
+  async loadNews(channel) {
+    const res = await api.getNews(channel);
+    this.setData({ newsList: res.items || [] });
+  },
+
+  switchNewsChannel(e) {
+    const channel = e.currentTarget.dataset.channel;
+    this.setData({ activeChannel: channel });
+    this.loadNews(channel);
+  },
+
+  goSearch() {
+    wx.navigateTo({ url: '/pages/search/search' });
+  },
+
+  goResearch(e) {
+    const key = e.currentTarget.dataset.key;
+    wx.navigateTo({ url: `/pages/research-list/research-list?key=${key}` });
+  },
+
+  goStrategy(e) {
+    const key = e.currentTarget.dataset.key;
+    wx.navigateTo({ url: `/pages/strategy-detail/strategy-detail?key=${key}` });
+  },
+
+  switchQuantTab() {
+    wx.switchTab({ url: '/pages/quant/quant' });
+  },
+
+  goIndicator(e) {
+    const key = e.currentTarget.dataset.key;
+    wx.navigateTo({ url: `/pages/indicator/indicator?key=${key}` });
+  },
+
+  goLab() {
+    wx.navigateTo({ url: '/pages/strategy-lab/strategy-lab' });
+  },
+});

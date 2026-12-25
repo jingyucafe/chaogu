@@ -1,0 +1,122 @@
+<view class="lab-page">
+  <view class="hero-bg">
+    <view class="brand-header">
+      <text class="brand-title">策略参数实验室</text>
+      <text class="brand-slogan">完全基于你的手写笔记 8 条核心规则 · 实时试算调优</text>
+    </view>
+  </view>
+
+  <view class="page-pad">
+    <!-- 海选 4 条硬条件 -->
+    <view class="card">
+      <view class="group-head">📌 第一阶段：14:30 海选 4 条硬条件</view>
+
+      <view class="param-row">
+        <text class="param-lbl">① 涨幅区间 (%)</text>
+        <view class="range-inputs">
+          <input class="num-input" type="digit" value="{{params.pct_min}}" data-field="pct_min" bindinput="onNumInput" />
+          <text class="sep">至</text>
+          <input class="num-input" type="digit" value="{{params.pct_max}}" data-field="pct_max" bindinput="onNumInput" />
+        </view>
+      </view>
+
+      <view class="param-row">
+        <text class="param-lbl">② 最小量比 (≥)</text>
+        <input class="num-input" type="digit" value="{{params.volume_ratio_min}}" data-field="volume_ratio_min" bindinput="onNumInput" />
+      </view>
+
+      <view class="param-row">
+        <text class="param-lbl">② 换手率区间 (%)</text>
+        <view class="range-inputs">
+          <input class="num-input" type="digit" value="{{params.turnover_min}}" data-field="turnover_min" bindinput="onNumInput" />
+          <text class="sep">至</text>
+          <input class="num-input" type="digit" value="{{params.turnover_max}}" data-field="turnover_max" bindinput="onNumInput" />
+        </view>
+      </view>
+
+      <view class="param-row">
+        <text class="param-lbl">③ 流通市值 (亿元)</text>
+        <view class="range-inputs">
+          <input class="num-input" type="digit" value="{{params.market_cap_min}}" data-field="market_cap_min" bindinput="onNumInput" />
+          <text class="sep">至</text>
+          <input class="num-input" type="digit" value="{{params.market_cap_max}}" data-field="market_cap_max" bindinput="onNumInput" />
+        </view>
+      </view>
+
+      <view class="param-row">
+        <text class="param-lbl">④ 要求量能持续放大</text>
+        <switch checked="{{params.require_volume_expand}}" color="#E53935" data-field="require_volume_expand" bindchange="onSwitchChange" />
+      </view>
+
+      <view class="param-row">
+        <text class="param-lbl">④ 要求均线发散多头向上</text>
+        <switch checked="{{params.require_ma_bullish}}" color="#E53935" data-field="require_ma_bullish" bindchange="onSwitchChange" />
+      </view>
+    </view>
+
+    <!-- 复选 4 条风控与共振规则 -->
+    <view class="card">
+      <view class="group-head">🛡 第二阶段：复选 4 条精筛与避坑</view>
+
+      <view class="param-row">
+        <text class="param-lbl">① 要求板块+指标共振（防一日游）</text>
+        <switch checked="{{params.require_sector_resonance}}" color="#E53935" data-field="require_sector_resonance" bindchange="onSwitchChange" />
+      </view>
+
+      <view class="param-row">
+        <text class="param-lbl">① 所属板块最小涨幅 (%)</text>
+        <input class="num-input" type="digit" value="{{params.min_sector_pct}}" data-field="min_sector_pct" bindinput="onNumInput" />
+      </view>
+
+      <view class="param-row">
+        <text class="param-lbl">② 最大60日位置分位（防高位诱多）</text>
+        <input class="num-input" type="digit" value="{{params.max_position_percentile}}" data-field="max_position_percentile" bindinput="onNumInput" />
+      </view>
+
+      <view class="param-row">
+        <text class="param-lbl">③ 最小筹码盈亏比（压力 vs 止损）</text>
+        <input class="num-input" type="digit" value="{{params.min_risk_reward_ratio}}" data-field="min_risk_reward_ratio" bindinput="onNumInput" />
+      </view>
+
+      <view class="param-row">
+        <text class="param-lbl">④ 剔除尾盘偷袭拉升（防派发）</text>
+        <switch checked="{{params.reject_tail_spike}}" color="#E53935" data-field="reject_tail_spike" bindchange="onSwitchChange" />
+      </view>
+    </view>
+
+    <!-- 操作按钮 -->
+    <view class="action-bar">
+      <view class="btn-outline reset-btn" bindtap="resetDefaults">恢复默认</view>
+      <view class="btn-primary run-btn" bindtap="runSimulation">⚡ 实时试算并保存</view>
+    </view>
+
+    <!-- 实时试算漏斗与结果 -->
+    <view class="card" wx:if="{{result}}">
+      <view class="group-head">📊 实时试算结果（精选 {{result.stocks.length}} 只 · 拦截 {{result.intercepted.length}} 只）</view>
+
+      <view class="funnel-chip" wx:for="{{result.funnel}}" wx:key="stage">
+        <text class="fc-stage">{{item.stage}}</text>
+        <text class="fc-num">{{item.count}} 只</text>
+      </view>
+
+      <view class="res-list">
+        <view
+          class="res-item"
+          wx:for="{{result.stocks}}"
+          wx:key="code"
+          data-code="{{item.code}}"
+          bindtap="goStock"
+        >
+          <view>
+            <text class="res-name">{{item.name}}（{{item.code}}）</text>
+            <text class="res-meta">{{item.sector}} · 市值{{item.market_cap}}亿 · 换手{{item.turnover}}% · 止损¥{{item.stop_loss}}</text>
+          </view>
+          <view class="res-right">
+            <text class="text-up bold">+{{item.pct}}%</text>
+            <text class="res-score">{{item.score}}分</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

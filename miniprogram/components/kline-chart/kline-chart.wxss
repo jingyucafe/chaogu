@@ -1,0 +1,47 @@
+.chart-wrap {
+  background: #FFFFFF;
+  border-radius: 20rpx;
+  padding: 16rpx 14rpx 12rpx;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18rpx;
+  font-size: 21rpx;
+  margin-bottom: 10rpx;
+  padding: 0 6rpx;
+}
+
+.lg-item {
+  font-weight: 500;
+}
+
+.kline-canvas {
+  width: 100%;
+  height: 420rpx;
+  display: block;
+}
+
+.chart-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10rpx;
+  padding: 0 6rpx;
+}
+
+.foot-tag {
+  font-size: 21rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 8rpx;
+}
+
+.foot-res {
+  background: #FEF2F2;
+  color: #DC2626;
+}
+
+.foot-stop {
+  background: #ECFDF5;
+  color: #059669;
+}
