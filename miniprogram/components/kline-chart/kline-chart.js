@@ -1,32 +1,69 @@
-// 鲸鱼智投 - 原生 Canvas 2D 高清 K 线 + 十全十美 / 趋势王指标叠加组件
+// 鲸鱼智投 3.0 - 原生 Canvas 2D 高清 K 线 + 十全十美 / 趋势王 + 右侧 CYQ 筹码峰 + 手指十字光标查价
 Component({
   properties: {
     klines: { type: Array, value: [] },
     sqsmSeries: { type: Array, value: [] },
     qswSeries: { type: Array, value: [] },
+    cyqHistogram: { type: Array, value: [] },
     mode: { type: String, value: 'shiquanshimei' },
     chipPressure: { type: Number, value: 0 },
     stopLoss: { type: Number, value: 0 },
   },
 
+  data: {
+    activeBar: null,
+  },
+
   observers: {
-    'klines, sqsmSeries, qswSeries, mode, chipPressure, stopLoss'() {
+    'klines, sqsmSeries, qswSeries, cyqHistogram, mode, chipPressure, stopLoss'() {
       if (this.data.klines && this.data.klines.length > 0) {
-        this.drawChart();
+        this.drawChart(-1);
       }
     },
   },
 
   lifetimes: {
     ready() {
+      this._layout = null;
       if (this.data.klines && this.data.klines.length > 0) {
-        this.drawChart();
+        this.drawChart(-1);
       }
     },
   },
 
   methods: {
-    drawChart() {
+    onTouch(e) {
+      if (!this._layout || !e.touches || !e.touches.length) return;
+      const touchX = e.touches[0].x;
+      const { padL, step, n } = this._layout;
+      const idx = Math.max(0, Math.min(n - 1, Math.floor((touchX - padL) / step)));
+      const k = this.data.klines[idx];
+      if (!k) return;
+      const sq = (this.data.sqsmSeries || [])[idx];
+      const qw = (this.data.qswSeries || [])[idx];
+      const sigLabel = this.data.mode === 'shiquanshimei' ? (sq ? sq.label : '') : (qw ? qw.label : '');
+      const sigColor = this.data.mode === 'shiquanshimei' ? (sq ? sq.color : '#E53935') : (qw ? qw.color : '#E53935');
+      this.setData({
+        activeBar: {
+          date: k.date,
+          open: k.open,
+          high: k.high,
+          low: k.low,
+          close: k.close,
+          pct: k.pct,
+          sigLabel,
+          sigColor,
+        },
+      });
+      this.drawChart(idx);
+    },
+
+    onTouchEnd() {
+      this.setData({ activeBar: null });
+      this.drawChart(-1);
+    },
+
+    drawChart(activeIdx = -1) {
       const query = this.createSelectorQuery();
       query
         .select('#klineCanvas')
@@ -47,12 +84,14 @@ Component({
           const klines = this.data.klines;
           const sqsm = this.data.sqsmSeries || [];
           const qsw = this.data.qswSeries || [];
+          const cyqHist = this.data.cyqHistogram || [];
           const mode = this.data.mode;
           const n = klines.length;
           if (!n) return;
 
           const padL = 8;
-          const padR = 46;
+          const hasCyq = cyqHist.length > 0;
+          const padR = hasCyq ? 58 : 46;
           const padT = 12;
           const kHeight = height * 0.68;
           const volTop = kHeight + 18;
@@ -74,6 +113,7 @@ Component({
           const yOf = (p) => padT + ((maxP - p) / (maxP - minP)) * kHeight;
           const step = plotW / n;
           const candleW = Math.max(3, step * 0.62);
+          this._layout = { padL, step, n };
 
           // 网格线与右侧价格刻度
           ctx.strokeStyle = '#F1F5F9';
@@ -87,7 +127,7 @@ Component({
             ctx.moveTo(padL, y);
             ctx.lineTo(padL + plotW, y);
             ctx.stroke();
-            ctx.fillText(p.toFixed(2), padL + plotW + 4, y + 3);
+            if (!hasCyq) ctx.fillText(p.toFixed(2), padL + plotW + 4, y + 3);
           }
 
           // 筹码压力位与建议止损位虚线
@@ -107,7 +147,7 @@ Component({
           drawDashLine(this.data.chipPressure, 'rgba(220,38,38,0.55)');
           drawDashLine(this.data.stopLoss, 'rgba(5,150,105,0.6)');
 
-          // 趋势王：绘制半透明主升通道带
+          // 趋势王通道带
           if (mode === 'qushiwang' && qsw.length === n) {
             ctx.fillStyle = 'rgba(249, 115, 22, 0.10)';
             ctx.beginPath();
@@ -124,7 +164,7 @@ Component({
             ctx.fill();
           }
 
-          // 十全十美：在 K 线下方绘制彩色信号带（红关注 / 紫减仓 / 黄离场）
+          // 十全十美色带
           if (mode === 'shiquanshimei' && sqsm.length === n) {
             sqsm.forEach((s, i) => {
               if (s.zone === 'hold') return;
@@ -139,7 +179,7 @@ Component({
             });
           }
 
-          // 绘制 K 线实体与上下影线
+          // 绘制 K 线实体与成交量
           const maxVol = Math.max(...klines.map((k) => k.volume), 1);
           klines.forEach((k, i) => {
             const cx = padL + i * step + step / 2;
@@ -149,26 +189,21 @@ Component({
             ctx.strokeStyle = color;
             ctx.fillStyle = color;
             ctx.lineWidth = 1.1;
-
-            // 影线
             ctx.beginPath();
             ctx.moveTo(cx, yOf(k.high));
             ctx.lineTo(cx, yOf(k.low));
             ctx.stroke();
 
-            // 实体
             const topY = yOf(Math.max(k.open, k.close));
             const botY = yOf(Math.min(k.open, k.close));
-            const h = Math.max(1.5, botY - topY);
-            ctx.fillRect(cx - candleW / 2, topY, candleW, h);
+            ctx.fillRect(cx - candleW / 2, topY, candleW, Math.max(1.5, botY - topY));
 
-            // 成交量柱
             const vh = (k.volume / maxVol) * volHeight;
             ctx.fillStyle = isUp ? 'rgba(229,57,53,0.65)' : 'rgba(16,185,129,0.65)';
             ctx.fillRect(cx - candleW / 2, volTop + volHeight - vh, candleW, vh);
           });
 
-          // 均线 / 趋势线叠加
+          // 均线 / 趋势线
           const drawLine = (arr, color, lw = 1.4) => {
             ctx.strokeStyle = color;
             ctx.lineWidth = lw;
@@ -186,25 +221,50 @@ Component({
             drawLine(sqsm.map((s) => s.ma5), '#2563EB', 1.3);
             drawLine(sqsm.map((s) => s.ma10), '#F59E0B', 1.2);
             drawLine(sqsm.map((s) => s.ma20), '#8B5CF6', 1.2);
-            // 底部信号色点
-            sqsm.forEach((s, i) => {
-              if (s.zone === 'hold') return;
-              const cx = padL + i * step + step / 2;
-              ctx.fillStyle = s.color;
-              ctx.beginPath();
-              ctx.arc(cx, padT + kHeight + 6, 2.5, 0, Math.PI * 2);
-              ctx.fill();
-            });
           } else if (mode === 'qushiwang' && qsw.length === n) {
             drawLine(qsw.map((q) => q.fast), '#E83838', 1.6);
             drawLine(qsw.map((q) => q.slow), '#2563EB', 1.4);
+          }
+
+          // 右侧真实 CYQ 筹码分布柱状图
+          if (hasCyq) {
+            const chipLeft = padL + plotW + 4;
+            const chipMaxW = padR - 8;
+            cyqHist.forEach((b) => {
+              const y = yOf(b.price);
+              if (y < padT || y > padT + kHeight) return;
+              ctx.fillStyle = b.is_profit ? 'rgba(229,57,53,0.65)' : 'rgba(59,130,246,0.55)';
+              ctx.fillRect(chipLeft, y - 2, Math.max(2, b.weight * chipMaxW), 3.6);
+            });
+          }
+
+          // 手指十字光标（查价准星）
+          if (activeIdx >= 0 && activeIdx < n) {
+            const k = klines[activeIdx];
+            const cx = padL + activeIdx * step + step / 2;
+            const cy = yOf(k.close);
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(cx, padT);
+            ctx.lineTo(cx, volTop + volHeight);
+            ctx.moveTo(padL, cy);
+            ctx.lineTo(padL + plotW, cy);
+            ctx.stroke();
+            ctx.restore();
+            ctx.fillStyle = '#E53935';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+            ctx.fill();
           }
 
           // 日期首尾标签
           ctx.fillStyle = '#94A3B8';
           ctx.font = '10px sans-serif';
           ctx.fillText(klines[0].date, padL, height - 3);
-          ctx.fillText(klines[n - 1].date, padL + plotW - 32, height - 3);
+          ctx.fillText(klines[n - 1].date, padL + plotW - 36, height - 3);
         });
     },
   },

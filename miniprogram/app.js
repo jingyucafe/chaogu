@@ -4,6 +4,7 @@ App({
     brandName: '鲸鱼智投',
     brandSlogan: '专业投研 · 聚焦价值 · 策略优良',
     user: null,
+    token: '',
     unlocked: false,
     watchlist: [],
     tailParams: null,
@@ -13,11 +14,13 @@ App({
   onLaunch() {
     try {
       const savedUser = wx.getStorageSync('jy_user');
+      const savedToken = wx.getStorageSync('jy_token');
       const savedUnlocked = wx.getStorageSync('jy_unlocked');
       const savedWatchlist = wx.getStorageSync('jy_watchlist');
       const savedParams = wx.getStorageSync('jy_tail_params');
 
       if (savedUser) this.globalData.user = savedUser;
+      if (savedToken) this.globalData.token = savedToken;
       if (savedUnlocked) this.globalData.unlocked = true;
       if (Array.isArray(savedWatchlist)) this.globalData.watchlist = savedWatchlist;
       if (savedParams) this.globalData.tailParams = savedParams;
@@ -26,8 +29,12 @@ App({
     }
   },
 
-  setLogin(user) {
+  setLogin(user, token = '') {
     this.globalData.user = user;
+    if (token) {
+      this.globalData.token = token;
+      wx.setStorageSync('jy_token', token);
+    }
     this.globalData.unlocked = Boolean(user && user.unlocked);
     wx.setStorageSync('jy_user', user);
     wx.setStorageSync('jy_unlocked', this.globalData.unlocked);
@@ -35,8 +42,10 @@ App({
 
   logout() {
     this.globalData.user = null;
+    this.globalData.token = '';
     this.globalData.unlocked = false;
     wx.removeStorageSync('jy_user');
+    wx.removeStorageSync('jy_token');
     wx.removeStorageSync('jy_unlocked');
   },
 

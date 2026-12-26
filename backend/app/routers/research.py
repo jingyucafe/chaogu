@@ -2,9 +2,10 @@
 
 from typing import List
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from app.auth import require_admin
 from app.data.live_fetcher import shanghai_now
 from app.data.provider import get_research_article_by_id, get_research_column
 from app.database import save_research_article
@@ -61,7 +62,7 @@ def get_research_article(column_key: str, article_id: str):
 
 
 @router.post("/publish")
-def publish_research_article(req: PublishArticleRequest):
+def publish_research_article(req: PublishArticleRequest, _admin=Depends(require_admin)):
     """管理员发布自定义首席观点/财经早读，立即同步给所有小程序用户"""
     if req.column_key not in ("morning", "chief", "lhb"):
         raise HTTPException(status_code=400, detail="不支持的栏目类型")

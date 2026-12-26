@@ -152,6 +152,11 @@ def analyze_review_four_dimensions(
     )
     red_flag_pass = bool(red_flag["passed"])
 
+    # === 3.0 龙虎榜机构席位 & 主线连板反哺加权 ===
+    from app.strategies.institutional_boost import get_institutional_boost
+
+    inst = get_institutional_boost(stock["code"], stock.get("sector", ""))
+
     # 综合评分与风险标签
     score = 52
     if sector_ok:
@@ -166,6 +171,7 @@ def analyze_review_four_dimensions(
         score += 4
     if intraday_pass:
         score += 5
+    score += inst["bonus"]
     if not red_flag_pass:
         score -= 30
     score = min(99, max(15, score))
@@ -190,6 +196,8 @@ def analyze_review_four_dimensions(
         "review_pass": review_pass,
         "score": score,
         "warnings": warnings,
+        "inst_badges": inst["badges"],
+        "inst_detail": inst["detail"],
         "shiquanshimei": sqsm_sig["label"],
         "shiquanshimei_color": sqsm_sig["color"],
         "qushiwang": qsw_sig["label"],
@@ -246,7 +254,7 @@ def run_tail_strategy(
     params: TailStrategyParams = DEFAULT_TAIL_PARAMS,
     stage1_counts: Dict[str, int] = None,
 ) -> Dict[str, Any]:
-    """执行完整的尾盘量化选股（海选4条漏斗 + 复选4条精筛）"""
+    """执行完整的尾盘量化选股（海选4条漏斗 + 复选5维精筛 + 龙虎榜机构反哺）"""
     total = stage1_counts["total"] if stage1_counts else len(universe)
 
     # 海选①：14:30 涨幅 3%~5%
@@ -280,7 +288,7 @@ def run_tail_strategy(
         if ok_v and ok_m:
             s4.append(s)
 
-    # 复选4维精筛
+    # 复选5维精筛
     selected: List[Dict[str, Any]] = []
     intercepted: List[Dict[str, Any]] = []
     for s in s4:
@@ -297,6 +305,8 @@ def run_tail_strategy(
             "market_cap": s["market_cap"],
             "next_day_high": s.get("next_day_high", 0.0),
             "score": review["score"],
+            "inst_badges": review["inst_badges"],
+            "inst_detail": review["inst_detail"],
             "shiquanshimei": review["shiquanshimei"],
             "shiquanshimei_color": review["shiquanshimei_color"],
             "qushiwang": review["qushiwang"],

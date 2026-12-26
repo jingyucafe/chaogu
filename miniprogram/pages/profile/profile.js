@@ -7,6 +7,9 @@ Page({
     watchlist: [],
     dataMode: 'local_engine',
     syncSummary: '',
+    portfolio: null,
+    showRedeem: false,
+    redeemInput: '',
     showFeedback: false,
     feedbackText: '',
   },
@@ -19,7 +22,10 @@ Page({
       watchlist: app.globalData.watchlist || [],
       dataMode: app.globalData.dataMode || 'local_engine',
     });
-    const st = await api.getSyncStatus();
+    const [st, port] = await Promise.all([api.getSyncStatus(), api.getPortfolio()]);
+    if (port) {
+      this.setData({ portfolio: port });
+    }
     if (st && st.data_source === 'eastmoney_live') {
       this.setData({
         dataMode: 'live_api',
@@ -42,7 +48,7 @@ Page({
         this.setData({ syncSummary: `✅ 刚刚同步完成：尾盘精选 ${tailCnt} 只，快讯与研报已更新` });
         wx.showToast({ title: '实时数据同步成功', icon: 'success' });
       } else {
-        wx.showToast({ title: '请先启动后端服务', icon: 'none' });
+        wx.showToast({ title: '仅管理员可执行全市场同步', icon: 'none' });
       }
     } finally {
       wx.hideLoading();
@@ -65,15 +71,81 @@ Page({
       return;
     }
 
-    wx.showLoading({ title: '登录中...' });
+    wx.showLoading({ title: '微信登录中...' });
     try {
       const res = await api.login('鲸鱼策略师');
-      app.setLogin(res.user);
-      this.setData({ user: res.user, unlocked: true });
-      wx.showToast({ title: '登录成功，已解锁选股池', icon: 'success' });
+      app.setLogin(res.user, res.token);
+      this.setData({ user: res.user, unlocked: Boolean(res.user && res.user.unlocked) });
+      const port = await api.getPortfolio();
+      if (port) this.setData({ portfolio: port });
+      wx.showToast({ title: res.user && res.user.unlocked ? '登录成功，已解锁选股池' : '登录成功，可用兑换码解锁VIP', icon: 'success' });
     } finally {
       wx.hideLoading();
     }
+  },
+
+  openRedeem() {
+    this.setData({ showRedeem: true });
+  },
+
+  closeRedeem() {
+    this.setData({ showRedeem: false, redeemInput: '' });
+  },
+
+  onRedeemInput(e) {
+    this.setData({ redeemInput: e.detail.value });
+  },
+
+  async submitRedeem() {
+    const code = (this.data.redeemInput || '').trim();
+    if (!code) {
+      wx.showToast({ title: '请输入兑换码', icon: 'none' });
+      return;
+    }
+    const app = getApp();
+    wx.showLoading({ title: '校验兑换码...' });
+    try {
+      if (app && !app.globalData.token) {
+        const loginRes = await api.login('鲸鱼会员', 'member');
+        if (loginRes && loginRes.user) {
+          app.setLogin(loginRes.user, loginRes.token);
+        }
+      }
+      const res = await api.redeemCode(code);
+      if (res && res.ok) {
+        if (res.user && app) {
+          app.setLogin(res.user, app.globalData.token);
+        }
+        this.setData({
+          user: (res && res.user) || this.data.user,
+          unlocked: true,
+          showRedeem: false,
+          redeemInput: '',
+        });
+        wx.showToast({ title: res.message || '兑换解锁成功', icon: 'success' });
+      } else {
+        wx.showToast({ title: (res && res.message) || '兑换码无效或已用完', icon: 'none' });
+      }
+    } finally {
+      wx.hideLoading();
+    }
+  },
+
+  async closePaperPos(e) {
+    const id = Number(e.currentTarget.dataset.id);
+    const name = e.currentTarget.dataset.name;
+    const price = Number(e.currentTarget.dataset.price);
+    wx.showModal({
+      title: '模拟平仓结算',
+      content: `确定按当前参考价 ¥${price} 平仓 ${name} 吗？`,
+      success: async (r) => {
+        if (!r.confirm) return;
+        await api.closePaperPosition(id, price);
+        const port = await api.getPortfolio();
+        this.setData({ portfolio: port });
+        wx.showToast({ title: '已平仓结算', icon: 'success' });
+      },
+    });
   },
 
   goLab() {

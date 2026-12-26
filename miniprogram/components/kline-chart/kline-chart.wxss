@@ -7,7 +7,8 @@
 .chart-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 18rpx;
+  align-items: center;
+  gap: 14rpx;
   font-size: 21rpx;
   margin-bottom: 10rpx;
   padding: 0 6rpx;
@@ -17,9 +18,51 @@
   font-weight: 500;
 }
 
+.lg-tip {
+  margin-left: auto;
+  font-size: 19rpx;
+  color: #94A3B8;
+}
+
+.hud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10rpx;
+  background: #FFF9F8;
+  border: 1rpx solid #FDE2E2;
+  border-radius: 10rpx;
+  padding: 6rpx 12rpx;
+  margin-bottom: 10rpx;
+  font-size: 20rpx;
+}
+
+.hud-date {
+  font-weight: 800;
+  color: #1F2430;
+}
+
+.hud-item {
+  color: #4B5563;
+}
+
+.hud-up {
+  color: #E53935;
+  font-weight: 700;
+}
+
+.hud-dn {
+  color: #10B981;
+  font-weight: 700;
+}
+
+.hud-sig {
+  font-weight: 800;
+}
+
 .kline-canvas {
   width: 100%;
-  height: 420rpx;
+  height: 430rpx;
   display: block;
 }
 

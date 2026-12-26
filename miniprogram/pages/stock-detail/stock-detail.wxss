@@ -23,6 +23,30 @@
   margin-top: 6rpx;
 }
 
+.inst-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-top: 10rpx;
+}
+
+.inst-badge {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #92400E;
+  background: linear-gradient(135deg, #FEF3C7, #FDE68A);
+  border: 1rpx solid #F59E0B;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+}
+
+.head-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10rpx;
+}
+
 .wl-btn {
   font-size: 23rpx;
   padding: 10rpx 22rpx;
@@ -37,6 +61,16 @@
   background: #E53935;
   color: #FFFFFF;
   border-color: #E53935;
+}
+
+.paper-btn {
+  font-size: 22rpx;
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #FFF7ED, #FFEDD5);
+  color: #C2410C;
+  border: 2rpx solid #FDBA74;
+  font-weight: 700;
 }
 
 .price-row {

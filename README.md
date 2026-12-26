@@ -65,13 +65,28 @@ cd backend
 pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
-- 打开 `http://127.0.0.1:8000/docs` 可查看全部接口文档（含 `POST /api/sync/run` 一键同步、`POST /api/research/publish` 发布自定义首席观点）。
-- **可选：接入大模型自动润色每日「首席观点」**（支持 DeepSeek / 通义千问 / OpenAI 兼容接口）：
+- 打开 `http://127.0.0.1:8000/docs` 可查看全部接口文档。
+- **v3.0 生产上线环境变量**（直接部署微信云托管 / 云服务器时配置）：
   ```bash
-  LLM_API_KEY=你的密钥 LLM_BASE_URL=https://api.deepseek.com/v1 LLM_MODEL=deepseek-chat uvicorn app.main:app --host 0.0.0.0 --port 8000
+  WX_APPID=你的微信小程序AppID            # 开启真实 wx.login -> openid 换取
+  WX_SECRET=你的微信小程序AppSecret
+  CHAOGU_JWT_SECRET=请改为32位随机密钥      # HS256 JWT 签发密钥
+  ADMIN_USER_IDS=你的管理员openid          # 仅管理员可发观点、全市场同步、推送与改全局默认参数
+  LLM_API_KEY=可选大模型密钥               # 支持 DeepSeek / 通义千问 / OpenAI 兼容接口
+  WEBHOOK_WECOM=... / WEBHOOK_FEISHU=...  # 14:35 尾盘决策卡片多渠道自动推送
   ```
+- **内置 VIP 体验兑换码**：普通会员登录后在「个人中心 → VIP 选股权限兑换」输入 `WHALE2026` 即可解锁完整每日选股池；管理员可通过 `POST /api/user/admin/codes` 生成新兑换码。
 
 ### 2. 打开微信小程序
 1. 打开 **微信开发者工具** → 导入项目 → 选择 **`miniprogram`** 文件夹。
-2. 点击右上角「详情 → 本地设置」勾选 **「不校验合法域名」**，小程序会自动连上本地 `http://127.0.0.1:8000` 实时后端，首页顶栏会亮起 **🟢 实盘实时数据**。
+2. 点击右上角「详情 → 本地设置」勾选 **「不校验合法域名」**，小程序会自动连上本地 `http://127.0.0.1:8000` 实时后端，首页顶栏会亮起 **🟢 实盘实时** 与当前 **A 股交易日历状态**。
 3. 正式面向其他用户上线时，将 `backend/` 部署到带 **HTTPS + 备案域名** 的云服务器或微信云托管，并把 `miniprogram/utils/config.js` 的 `API_BASE` 改成正式 HTTPS 域名即可。
+
+---
+
+## 四、v3.0 生产级核心能力清单
+1. **微信登录 + JWT + 三级权限（RBAC）+ VIP 兑换码**：普通会员可查看研报、使用模拟持仓与个人参数试算，无法越权修改全局参数、触发全市场同步或发布首席观点。
+2. **A 股 2026–2027 法定节假日交易日历**：自动跳过元旦/春节/清明/五一/端午/中秋/国庆与周末，休市日快照自动锚定最近有效交易日。
+3. **牛 / 震 / 熊三套自适应参数预设 + 模拟持仓闭环**：根据大盘情绪温度自动推荐档位；支持个股一键「💼 模拟买入」，自动绑定止损线与 CYQ 压力位并实时预警。
+4. **龙虎榜机构净买入 & 3 板+ 主线板块联动加分**：自动回馈到尾盘选股打分，打出 `🏛 机构席位加持` / `🔥 主线连板共振` 金色徽章。
+5. **Canvas 2D K 线手指拖动十字线查价 + 右侧 CYQ 筹码峰 + SQLite 增量 K 线缓存**（带 `singleflight` 并发防击穿锁）。

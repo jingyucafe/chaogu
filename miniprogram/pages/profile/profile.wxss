@@ -25,11 +25,40 @@
   flex: 1;
 }
 
+.user-name-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
 .user-name {
-  display: block;
   font-size: 36rpx;
   font-weight: 800;
   color: #1F2430;
+}
+
+.role-badge {
+  font-size: 20rpx;
+  font-weight: 700;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+}
+
+.role-admin {
+  background: #FEF2F2;
+  color: #DC2626;
+  border: 1rpx solid #FCA5A5;
+}
+
+.role-vip {
+  background: #FEF3C7;
+  color: #B45309;
+  border: 1rpx solid #FCD34D;
+}
+
+.role-member {
+  background: #F1F5F9;
+  color: #475569;
 }
 
 .user-sub {
@@ -43,6 +72,62 @@
   font-size: 25rpx;
   color: #C82E2E;
   font-weight: 600;
+}
+
+.port-pnl {
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.port-row {
+  padding: 16rpx 0;
+  border-top: 1rpx solid #F3F4F6;
+}
+
+.port-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.port-right {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.close-btn {
+  font-size: 21rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: #F8FAFC;
+  border: 1rpx solid #CBD5E1;
+  color: #334155;
+  font-weight: 600;
+}
+
+.port-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8rpx;
+}
+
+.port-alert {
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.redeem-input {
+  width: 100%;
+  height: 76rpx;
+  background: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  border-radius: 14rpx;
+  padding: 0 20rpx;
+  font-size: 27rpx;
+  margin-bottom: 24rpx;
+  box-sizing: border-box;
 }
 
 .wl-head {

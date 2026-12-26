@@ -80,8 +80,8 @@ Page({
     wx.showLoading({ title: '解锁中...' });
     try {
       const res = await api.login('鲸鱼策略师');
-      app.setLogin(res.user);
-      this.setData({ unlocked: true });
+      app.setLogin(res.user, res.token);
+      this.setData({ unlocked: Boolean(res.user && res.user.unlocked) });
       wx.showToast({ title: '已解锁今日完整股池', icon: 'success' });
     } finally {
       wx.hideLoading();

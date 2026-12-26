@@ -293,5 +293,8 @@ def generate_daily_lhb_review() -> Dict[str, Any]:
     }
 
     save_research_article(article_id, "lhb", iso_date, title, published_at, payload, data_source=source)
+    from app.strategies.institutional_boost import save_lhb_signals_batch
+
+    save_lhb_signals_batch(iso_date, top_funds[:5], ladder[:4])
     record_job_run("lhb_review", "ok", source, f"生成《{title}》，含{len(top_funds)}条资金记录与{len(ladder)}层连板天梯")
     return payload

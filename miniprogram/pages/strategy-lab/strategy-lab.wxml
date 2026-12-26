@@ -7,6 +7,26 @@
   </view>
 
   <view class="page-pad">
+    <!-- v3.0 新增：牛/震/熊自适应参数预设一键切换 -->
+    <view class="card" wx:if="{{presets.length > 0}}">
+      <view class="flex-between" style="margin-bottom:14rpx">
+        <text class="group-head" style="margin-bottom:0;border:none;padding:0">🎛 行情自适应参数档位</text>
+        <text style="font-size:21rpx;color:#E53935;font-weight:700">推荐：{{recommendedName}}</text>
+      </view>
+      <view class="preset-grid">
+        <view
+          class="preset-btn {{activePreset === item.key ? 'preset-active' : ''}}"
+          wx:for="{{presets}}"
+          wx:key="key"
+          data-key="{{item.key}}"
+          bindtap="applyPreset"
+        >
+          <text class="preset-title">{{item.name}}</text>
+          <text class="preset-badge" wx:if="{{recommendedKey === item.key}}">当前推荐</text>
+        </view>
+      </view>
+    </view>
+
     <!-- 海选 4 条硬条件 -->
     <view class="card">
       <view class="group-head">📌 第一阶段：14:30 海选 4 条硬条件</view>

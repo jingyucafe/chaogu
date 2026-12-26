@@ -28,6 +28,45 @@ class TailStrategyParams(BaseModel):
 
 DEFAULT_TAIL_PARAMS = TailStrategyParams()
 
+# === 3.0 牛/震/熊三套自适应参数预设（联动第0条大盘温度）===
+STRATEGY_PRESETS = {
+    "bull": {
+        "key": "bull",
+        "name": "放量牛市进攻版",
+        "desc": "大盘温度≥72分适用：适度放宽涨幅至3.5%~6.5%、换手至14%、市值至300亿，积极拥抱主升龙头",
+        "params": TailStrategyParams(
+            pct_min=3.5, pct_max=6.5, volume_ratio_min=1.2,
+            turnover_min=5.0, turnover_max=14.0, market_cap_min=50.0, market_cap_max=300.0,
+            min_sector_pct=1.2, max_position_percentile=0.82, min_risk_reward_ratio=1.3,
+        ).model_dump(),
+    },
+    "balanced": {
+        "key": "balanced",
+        "name": "震荡标准版（手写笔记原版）",
+        "desc": "大盘温度48~71分适用：严格执行3%~5%涨幅、5%~10%换手、50~200亿中盘黄金区间",
+        "params": DEFAULT_TAIL_PARAMS.model_dump(),
+    },
+    "defense": {
+        "key": "defense",
+        "name": "弱市防守反抽版",
+        "desc": "大盘温度<48分适用：收紧60日位置分位≤58%并提高盈亏比≥2.0，只做低位错杀强共振",
+        "params": TailStrategyParams(
+            pct_min=2.5, pct_max=4.5, volume_ratio_min=1.1,
+            turnover_min=4.0, turnover_max=8.5, market_cap_min=60.0, market_cap_max=180.0,
+            min_sector_pct=1.2, max_position_percentile=0.58, min_risk_reward_ratio=2.0,
+        ).model_dump(),
+    },
+}
+
+
+def select_adaptive_preset(market_temperature: int) -> dict:
+    if market_temperature >= 72:
+        return STRATEGY_PRESETS["bull"]
+    if market_temperature < 48:
+        return STRATEGY_PRESETS["defense"]
+    return STRATEGY_PRESETS["balanced"]
+
+
 APP_NAME = "鲸鱼智投"
 APP_SLOGAN = "专业投研 · 聚焦价值 · 策略优良"
-DATA_SOURCE_MODE = "auto"  # auto: 优先AKShare真实A股数据，异常时自动降级演示数据
+DATA_SOURCE_MODE = "auto"  # auto: 优先实时A股数据，异常时自动降级演示数据

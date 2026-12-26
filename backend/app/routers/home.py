@@ -34,10 +34,13 @@ def get_home_summary(refresh: bool = Query(False, description="是否强制拉�
 
     news_res = get_news("7x24", force_refresh=refresh)
 
+    from app.data.trading_calendar import get_trading_session_status
+
     return {
         "brand": {"name": APP_NAME, "slogan": APP_SLOGAN},
         "data_source": data_source,
         "news_source": news_res.get("data_source", data_source),
+        "trading_session": get_trading_session_status(),
         "updated_at": shanghai_now().strftime("%H:%M:%S"),
         "research_entries": [
             {"key": "morning", "title": "财经早读", "icon": "book"},

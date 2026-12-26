@@ -40,15 +40,31 @@ def _load_admin_tail_params() -> TailStrategyParams:
     return TailStrategyParams(**saved) if saved else DEFAULT_TAIL_PARAMS
 
 
+def _skip_if_holiday(job_name: str, force: bool = False) -> bool:
+    if force:
+        return False
+    from app.data.trading_calendar import is_a_share_trading_day
+    from app.database import record_job_run
+
+    if not is_a_share_trading_day():
+        record_job_run(job_name, "skipped_holiday", "calendar", "A股法定节假日/周末休市，自动跳过防脏数据")
+        return True
+    return False
+
+
 def job_refresh_news() -> Dict[str, Any]:
     return refresh_all_news()
 
 
-def job_morning_brief() -> Dict[str, Any]:
+def job_morning_brief(force: bool = False) -> Dict[str, Any]:
+    if _skip_if_holiday("morning_brief", force):
+        return {"skipped": True}
     return generate_daily_morning_brief()
 
 
-def job_early_lock() -> Dict[str, Any]:
+def job_early_lock(force: bool = False) -> Dict[str, Any]:
+    if _skip_if_holiday("early_lock", force):
+        return {"skipped": True}
     from app.services.notifier import push_decision_dashboard
 
     res = scan_early_live(save_snapshot=True, lock_snapshot=True, force_refresh=True)
@@ -56,7 +72,9 @@ def job_early_lock() -> Dict[str, Any]:
     return res
 
 
-def job_tail_scan() -> Dict[str, Any]:
+def job_tail_scan(force: bool = False) -> Dict[str, Any]:
+    if _skip_if_holiday("tail_scan", force):
+        return {"skipped": True}
     from app.services.notifier import push_decision_dashboard
 
     res = scan_tail_live(
@@ -69,7 +87,9 @@ def job_tail_scan() -> Dict[str, Any]:
     return res
 
 
-def job_tail_lock() -> Dict[str, Any]:
+def job_tail_lock(force: bool = False) -> Dict[str, Any]:
+    if _skip_if_holiday("tail_lock", force):
+        return {"skipped": True}
     res = scan_tail_live(
         params=_load_admin_tail_params(),
         save_snapshot=True,
@@ -80,40 +100,46 @@ def job_tail_lock() -> Dict[str, Any]:
     return res
 
 
-def job_evaluate_next_day() -> Dict[str, Any]:
+def job_evaluate_next_day(force: bool = False) -> Dict[str, Any]:
+    if _skip_if_holiday("evaluate_next_day", force):
+        return {"skipped": True}
     return evaluate_previous_day_performance()
 
 
-def job_chief_insight() -> Dict[str, Any]:
+def job_chief_insight(force: bool = False) -> Dict[str, Any]:
+    if _skip_if_holiday("chief_insight", force):
+        return {"skipped": True}
     tail = scan_tail_live(params=_load_admin_tail_params(), save_snapshot=False, force_refresh=False)
     return generate_daily_chief_insight(tail_summary=tail)
 
 
-def job_lhb_review() -> Dict[str, Any]:
+def job_lhb_review(force: bool = False) -> Dict[str, Any]:
+    if _skip_if_holiday("lhb_review", force):
+        return {"skipped": True}
     return generate_daily_lhb_review()
 
 
 def run_manual_sync(scope: str = "all") -> Dict[str, Any]:
-    """手动一键全量或分项实时同步（供小程序下拉/同步按钮或管理员后台调用）"""
+    """手动一键全量或分项实时同步（强制执行不受休市跳过限制）"""
     results: Dict[str, Any] = {}
     if scope in ("all", "news"):
         results["news"] = job_refresh_news()
     if scope in ("all", "strategies"):
+        tail_res = job_tail_scan(force=True)
         results["tail"] = {
-            "count": len(job_tail_scan()["stocks"]),
-            "data_source": results.get("news", {}).get("data_source", "auto"),
+            "count": len(tail_res["stocks"]),
+            "data_source": tail_res.get("data_source", "auto"),
         }
         early_res = scan_early_live(save_snapshot=True, lock_snapshot=False, force_refresh=False)
         short_res = scan_short_live(save_snapshot=True, force_refresh=False)
         results["early"] = {"count": len(early_res["stocks"]), "data_source": early_res["data_source"]}
         results["short"] = {"count": len(short_res["stocks"]), "data_source": short_res["data_source"]}
-        results["tail"]["data_source"] = early_res["data_source"]
     if scope in ("all", "research"):
         results["morning"] = generate_daily_morning_brief()["title"]
         results["chief"] = generate_daily_chief_insight()["title"]
         results["lhb"] = generate_daily_lhb_review()["title"]
     if scope == "evaluate":
-        results["evaluated"] = job_evaluate_next_day()
+        results["evaluated"] = job_evaluate_next_day(force=True)
     return results
 
 

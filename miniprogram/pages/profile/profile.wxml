@@ -9,9 +9,14 @@
     <view class="user-row" bindtap="handleAuth">
       <view class="avatar">🐳</view>
       <view class="user-info">
-        <text class="user-name">{{user ? user.nickname : '登录 / 注册'}}</text>
+        <view class="user-name-row">
+          <text class="user-name">{{user ? user.nickname : '登录 / 注册'}}</text>
+          <text class="role-badge {{user.role === 'admin' ? 'role-admin' : (unlocked ? 'role-vip' : 'role-member')}}" wx:if="{{user}}">
+            {{user.role === 'admin' ? '管理员' : (unlocked ? 'VIP已解锁' : '普通会员')}}
+          </text>
+        </view>
         <text class="user-sub">
-          {{user ? (unlocked ? '已解锁全部量化选股池与8条规则调优' : '登录即可解锁每日选股池') : '点击一键微信登录，同步自选股与量化权限'}}
+          {{user ? (unlocked ? '已解锁全部量化选股池、CYQ筹码与8条规则调优' : '已登录 · 输入VIP兑换码可解锁完整每日选股池') : '点击一键微信登录，同步模拟持仓与量化权限'}}
         </text>
       </view>
       <text class="user-action">{{user ? '退出' : '去登录 ›'}}</text>
@@ -19,6 +24,37 @@
   </view>
 
   <view class="page-pad">
+    <!-- v3.0 新增：我的模拟持仓与止盈止损预警 -->
+    <view class="card" wx:if="{{portfolio}}">
+      <view class="wl-head">
+        <text class="wl-title">💼 模拟持仓与止盈止损预警</text>
+        <text class="port-pnl {{portfolio.summary.total_pnl_pct >= 0 ? 'text-up' : 'text-down'}}">
+          {{portfolio.summary.total_pnl_pct >= 0 ? '+' : ''}}{{portfolio.summary.total_pnl_pct}}%（胜率{{portfolio.summary.closed_win_rate}}%）
+        </text>
+      </view>
+      <block wx:if="{{portfolio.open_positions.length > 0}}">
+        <view class="port-row" wx:for="{{portfolio.open_positions}}" wx:key="id">
+          <view class="port-top">
+            <view data-code="{{item.code}}" bindtap="goStock">
+              <text class="wl-name">{{item.name}}</text>
+              <text class="wl-code">{{item.code}} · 成本¥{{item.entry_price}}</text>
+            </view>
+            <view class="port-right">
+              <text class="wl-pct {{item.pnl_pct >= 0 ? 'text-up' : 'text-down'}}">{{item.pnl_pct >= 0 ? '+' : ''}}{{item.pnl_pct}}%</text>
+              <text class="close-btn" data-id="{{item.id}}" data-name="{{item.name}}" data-price="{{item.current_price}}" bindtap="closePaperPos">平仓</text>
+            </view>
+          </view>
+          <view class="port-meta">
+            <text class="port-alert" style="color:{{item.alert.color}}">{{item.alert.label}}</text>
+            <text class="wl-code">止损¥{{item.stop_loss}} / 止盈¥{{item.target_pressure}}</text>
+          </view>
+        </view>
+      </block>
+      <view wx:else style="font-size:22rpx;color:#8A92A6;padding:8rpx 0">
+        暂无模拟持仓，进入任意个股详情点击「💼 模拟买入」即可开启自动止损/CYQ止盈盯盘。
+      </view>
+    </view>
+
     <!-- 我的自选股 -->
     <view class="card" wx:if="{{watchlist.length > 0}}">
       <view class="wl-head">
@@ -43,6 +79,18 @@
       </view>
     </view>
 
+    <!-- VIP 兑换码解锁 -->
+    <view class="card menu-card" bindtap="openRedeem">
+      <view class="menu-left">
+        <text class="menu-icon">🔑</text>
+        <view>
+          <text class="menu-title">VIP 选股权限兑换</text>
+          <text class="menu-sub">{{unlocked ? '✅ 已解锁完整选股池（支持再次兑换）' : '输入兑换码（如 WHALE2026）解锁全部股池'}}</text>
+        </view>
+      </view>
+      <text class="menu-arrow">›</text>
+    </view>
+
     <!-- 专属优化入口 -->
     <view class="card menu-card" bindtap="goLab">
       <view class="menu-left">
@@ -55,13 +103,13 @@
       <text class="menu-arrow">›</text>
     </view>
 
-    <!-- 实时数据一键同步 -->
+    <!-- 实时数据一键同步（仅管理员可见/可用） -->
     <view class="card menu-card" bindtap="triggerLiveSync">
       <view class="menu-left">
         <text class="menu-icon">📡</text>
         <view>
           <text class="menu-title">立即同步实时行情与快讯</text>
-          <text class="menu-sub">{{syncSummary || '点击触发后端拉取最新A股、7x24电报与龙虎榜'}}</text>
+          <text class="menu-sub">{{syncSummary || '管理员权限：触发后端拉取最新A股、7x24电报与龙虎榜'}}</text>
         </view>
       </view>
       <text class="menu-arrow">⟳</text>
@@ -93,6 +141,23 @@
         </view>
       </view>
       <text class="menu-arrow">›</text>
+    </view>
+  </view>
+
+  <!-- VIP 兑换码弹窗 -->
+  <view class="modal-mask" wx:if="{{showRedeem}}" bindtap="closeRedeem">
+    <view class="modal-box" catchtap="noop">
+      <text class="modal-title">🔑 输入 VIP 选股兑换码</text>
+      <input
+        class="redeem-input"
+        placeholder="请输入兑换码（体验码：WHALE2026）"
+        value="{{redeemInput}}"
+        bindinput="onRedeemInput"
+      />
+      <view class="modal-btns">
+        <view class="btn-outline" bindtap="closeRedeem">取消</view>
+        <view class="btn-primary modal-submit" bindtap="submitRedeem">立即兑换解锁</view>
+      </view>
     </view>
   </view>
 

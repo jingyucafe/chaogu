@@ -7,6 +7,46 @@
   border-bottom: 1rpx solid #F3F4F6;
 }
 
+.preset-grid {
+  display: flex;
+  gap: 12rpx;
+}
+
+.preset-btn {
+  flex: 1;
+  background: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  border-radius: 14rpx;
+  padding: 14rpx 10rpx;
+  text-align: center;
+}
+
+.preset-active {
+  background: #FEF2F2;
+  border-color: #E53935;
+}
+
+.preset-title {
+  display: block;
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #1F2430;
+}
+
+.preset-active .preset-title {
+  color: #DC2626;
+}
+
+.preset-badge {
+  display: inline-block;
+  margin-top: 6rpx;
+  font-size: 18rpx;
+  color: #FFFFFF;
+  background: #E53935;
+  padding: 2rpx 10rpx;
+  border-radius: 999rpx;
+}
+
 .param-row {
   display: flex;
   align-items: center;

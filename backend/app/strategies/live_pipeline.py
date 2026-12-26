@@ -94,8 +94,13 @@ def scan_tail_live(
     result["market_regime"] = market_regime
     result["data_source"] = source
 
-    trade_date = shanghai_now().strftime("%Y-%m-%d")
+    from app.config import select_adaptive_preset
+    from app.data.trading_calendar import get_trading_session_status, latest_trading_day
+
+    trade_date = latest_trading_day()
     result["trade_date"] = trade_date
+    result["trading_session"] = get_trading_session_status()
+    result["recommended_preset"] = select_adaptive_preset(market_regime["temperature"])
 
     prev = get_previous_pick("tail", trade_date)
     if prev and prev["stocks"]:

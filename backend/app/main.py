@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import APP_NAME, APP_SLOGAN
 from app.database import init_db
-from app.routers import home, indicators, research, strategies, sync, user
+from app.routers import home, indicators, portfolio, research, strategies, sync, user
 from app.scheduler import start_scheduler, stop_scheduler
 
 
@@ -20,9 +20,9 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title=f"{APP_NAME} 量化选股引擎 API",
-    description=f"{APP_SLOGAN} — 微信小程序后端（实时全市场8条规则选股、7x24实时快讯、每日自动早读/龙虎榜/首席观点与交易日定时调度）",
-    version="2.0.0",
+    title=f"{APP_NAME} 3.0 生产级量化选股引擎 API",
+    description=f"{APP_SLOGAN} — 微信JWT三级鉴权、A股节假日日历、CYQ筹码、30日公告排雷、60日回测、AI多空辩论、龙虎榜机构反哺与模拟持仓止盈止损",
+    version="3.0.0",
     lifespan=lifespan,
 )
 
@@ -39,9 +39,10 @@ app.include_router(strategies.router)
 app.include_router(indicators.router)
 app.include_router(research.router)
 app.include_router(user.router)
+app.include_router(portfolio.router)
 app.include_router(sync.router)
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "app": APP_NAME, "version": "2.0.0"}
+    return {"status": "ok", "app": APP_NAME, "version": "3.0.0"}

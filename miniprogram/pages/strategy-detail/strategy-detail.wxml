@@ -114,6 +114,12 @@
             <view class="s-tags">
               <text class="mini-tag" style="color:{{item.shiquanshimei_color}}">{{item.shiquanshimei}}</text>
               <text class="mini-tag-stop">止损¥{{item.stop_loss}}</text>
+              <text
+                wx:for="{{item.inst_badges}}"
+                wx:for-item="b"
+                wx:key="*this"
+                style="font-size:18rpx;padding:2rpx 8rpx;border-radius:6rpx;background:#FEF3C7;color:#92400E;font-weight:700"
+              >{{b}}</text>
             </view>
           </view>
           <text class="col-num s-val">{{item.price}}</text>

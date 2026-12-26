@@ -6,7 +6,7 @@
         <text class="brand-title">鲸鱼智投</text>
         <text class="brand-badge" bindtap="goLab">策略实验室 ⚙</text>
       </view>
-      <text class="brand-slogan">专业投研 · 聚焦价值 · {{dataSource === 'eastmoney_live' ? '🟢 实盘实时数据' : (dataSource === 'demo_snapshot' ? '🟡 后端演示数据' : '⚪ 离线演示模式')}}</text>
+      <text class="brand-slogan">{{tradingSessionLabel || '专业投研 · 聚焦价值'}} · {{dataSource === 'eastmoney_live' ? '🟢 实盘实时' : (dataSource === 'demo_snapshot' ? '🟡 后端演示' : '⚪ 离线引擎')}}</text>
     </view>
 
     <!-- 搜索栏 -->

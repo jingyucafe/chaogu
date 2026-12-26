@@ -112,7 +112,9 @@ def get_stock_with_kline_and_intraday(code: str, spot_hint: Optional[Dict[str, A
 
     if LIVE_ENABLED:
         try:
-            klines = live_fetcher.fetch_stock_kline(c, limit=65)
+            from app.data.kline_cache import get_or_fetch_klines
+
+            klines = get_or_fetch_klines(c, live_fetcher.fetch_stock_kline, limit=65)
             if len(klines) >= 22:
                 intraday = live_fetcher.fetch_stock_intraday(c)
                 rq = intraday.get("real_quote") or {}

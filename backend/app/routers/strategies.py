@@ -2,10 +2,11 @@
 
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app.auth import get_optional_user, require_admin
 from app.config import DEFAULT_TAIL_PARAMS, TailStrategyParams
-from app.data.live_fetcher import shanghai_now
+from app.data.trading_calendar import latest_trading_day
 from app.database import get_daily_pick, list_pick_dates, load_strategy_config, save_strategy_config
 from app.strategies.live_pipeline import scan_early_live, scan_short_live, scan_tail_live
 
@@ -114,7 +115,7 @@ def get_strategy_detail(
     if strategy_key not in STRATEGY_META:
         raise HTTPException(status_code=404, detail="未找到该策略")
 
-    today = shanghai_now().strftime("%Y-%m-%d")
+    today = latest_trading_day()
     db_dates = list_pick_dates(strategy_key)
     available_dates = sorted(set(db_dates + [today])) if db_dates else sorted(set(DEMO_DATES + [today]))
     target_date = trade_date or available_dates[-1]
@@ -155,23 +156,53 @@ def get_strategy_detail(
     return result
 
 
+@router.get("/tail/presets")
+def get_adaptive_presets():
+    """获取牛/震/熊三套自适应参数预设 + 根据当前大盘温度自动推荐的预设"""
+    from app.config import STRATEGY_PRESETS, select_adaptive_preset
+    from app.data.provider import get_live_spot_and_sectors
+    from app.strategies.risk_guard import evaluate_market_regime
+
+    spot_res = get_live_spot_and_sectors(force_refresh=False)
+    regime = evaluate_market_regime(spot_res["stocks"], spot_res.get("sectors") or {})
+    rec = select_adaptive_preset(regime["temperature"])
+    return {
+        "market_regime": regime,
+        "recommended_key": rec["key"],
+        "presets": list(STRATEGY_PRESETS.values()),
+    }
+
+
 @router.post("/tail/simulate")
 def simulate_tail_strategy(
     params: TailStrategyParams,
-    user_id: str = Query("whale_admin"),
-    save: bool = Query(False, description="是否保存为当前用户的默认尾盘策略参数"),
+    save: bool = Query(False, description="是否保存参数"),
+    global_default: bool = Query(False, description="仅管理员：是否覆盖全站默认策略参数"),
+    user=Depends(get_optional_user),
 ):
-    """策略参数实验室：在线调整 8 条规则参数并立即在全市场实时股池重跑漏斗筛选"""
-    result = scan_tail_live(params=params, save_snapshot=save, lock_snapshot=False)
+    """策略参数实验室：任意用户可自由试算；保存时普通会员仅存个人配置，管理员可存全站默认"""
+    result = scan_tail_live(params=params, save_snapshot=False, lock_snapshot=False)
+    saved_scope = "none"
     if save:
-        save_strategy_config(user_id, "tail", params.model_dump())
+        if not user:
+            raise HTTPException(status_code=401, detail="请先登录后再保存策略参数")
+        if global_default:
+            if user.get("role") != "admin":
+                raise HTTPException(status_code=403, detail="仅管理员可修改全站默认策略参数")
+            save_strategy_config("whale_admin", "tail", params.model_dump())
+            saved_scope = "global_admin"
+        else:
+            save_strategy_config(user["user_id"], "tail", params.model_dump())
+            saved_scope = "personal"
     result["saved"] = save
+    result["saved_scope"] = saved_scope
     return result
 
 
 @router.get("/tail/params")
-def get_tail_params(user_id: str = Query("whale_admin")):
-    saved = load_strategy_config(user_id, "tail")
+def get_tail_params(user=Depends(get_optional_user)):
+    uid = user["user_id"] if user else "whale_admin"
+    saved = load_strategy_config(uid, "tail") or load_strategy_config("whale_admin", "tail")
     params = TailStrategyParams(**saved) if saved else DEFAULT_TAIL_PARAMS
     return {"params": params.model_dump(), "defaults": DEFAULT_TAIL_PARAMS.model_dump()}
 
@@ -186,7 +217,6 @@ def backtest_tail_strategy(params: TailStrategyParams):
     spot_res = get_live_spot_and_sectors(force_refresh=False)
     pool = []
     if spot_res["source"] == "eastmoney_live":
-        # 对当前活跃中盘代表股拉取真实 60 日前复权 K 线跑真回测
         cands = [
             s
             for s in spot_res["stocks"]
@@ -206,11 +236,11 @@ def backtest_tail_strategy(params: TailStrategyParams):
 
 
 @router.post("/tail/push")
-def push_tail_decision(user_id: str = Query("whale_admin")):
-    """生成并推送「决策仪表盘」至已配置的企微 / 飞书 / 钉钉 / Server酱"""
+def push_tail_decision(_admin=Depends(require_admin)):
+    """仅管理员：生成并推送「决策仪表盘」至已配置的企微 / 飞书 / 钉钉 / Server酱"""
     from app.services.notifier import push_decision_dashboard
 
-    saved = load_strategy_config(user_id, "tail")
+    saved = load_strategy_config("whale_admin", "tail")
     params = TailStrategyParams(**saved) if saved else DEFAULT_TAIL_PARAMS
     res = scan_tail_live(params=params, save_snapshot=False)
     push_res = push_decision_dashboard(res)

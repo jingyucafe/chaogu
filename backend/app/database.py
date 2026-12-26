@@ -109,6 +109,32 @@ def init_db() -> None:
             summary TEXT NOT NULL,
             ran_at TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS redeem_codes (
+            code TEXT PRIMARY KEY,
+            max_uses INTEGER DEFAULT 1,
+            used_count INTEGER DEFAULT 0,
+            note TEXT DEFAULT '',
+            created_by TEXT DEFAULT 'whale_admin',
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS paper_positions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            code TEXT NOT NULL,
+            name TEXT NOT NULL,
+            sector TEXT DEFAULT '',
+            entry_price REAL NOT NULL,
+            shares INTEGER DEFAULT 1000,
+            stop_loss REAL NOT NULL,
+            target_pressure REAL NOT NULL,
+            status TEXT DEFAULT 'open',
+            exit_price REAL DEFAULT 0.0,
+            note TEXT DEFAULT '',
+            created_at TEXT NOT NULL,
+            closed_at TEXT DEFAULT ''
+        );
         """
     )
     cur.execute(
@@ -118,25 +144,40 @@ def init_db() -> None:
         """,
         (datetime.now().isoformat(),),
     )
+    # 预置一个演示 VIP 兑换码供测试体验
+    cur.execute(
+        """
+        INSERT OR IGNORE INTO redeem_codes (code, max_uses, used_count, note, created_by, created_at)
+        VALUES ('WHALE2026', 100, 0, '鲸鱼智投体验解锁码', 'whale_admin', ?)
+        """,
+        (datetime.now().isoformat(),),
+    )
     conn.commit()
     conn.close()
 
 
 # === 用户与自选股 ===
-def upsert_user(user_id: str, nickname: str, phone: str = "", unlocked: int = 1) -> Dict[str, Any]:
+def upsert_user(
+    user_id: str,
+    nickname: str,
+    phone: str = "",
+    unlocked: int = 0,
+    role: str = "member",
+) -> Dict[str, Any]:
     conn = get_conn()
     cur = conn.cursor()
     cur.execute("SELECT * FROM users WHERE user_id = ?", (user_id,))
     row = cur.fetchone()
     if row:
+        effective_role = "admin" if (row["role"] == "admin" or role == "admin") else "member"
         cur.execute(
-            "UPDATE users SET nickname = ?, phone = ?, unlocked = MAX(unlocked, ?) WHERE user_id = ?",
-            (nickname, phone or row["phone"], unlocked, user_id),
+            "UPDATE users SET nickname = ?, phone = ?, role = ?, unlocked = MAX(unlocked, ?) WHERE user_id = ?",
+            (nickname, phone or row["phone"], effective_role, unlocked, user_id),
         )
     else:
         cur.execute(
-            "INSERT INTO users (user_id, nickname, phone, role, unlocked, created_at) VALUES (?, ?, ?, 'member', ?, ?)",
-            (user_id, nickname, phone, unlocked, datetime.now().isoformat()),
+            "INSERT INTO users (user_id, nickname, phone, role, unlocked, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (user_id, nickname, phone, role, unlocked, datetime.now().isoformat()),
         )
     conn.commit()
     cur.execute("SELECT * FROM users WHERE user_id = ?", (user_id,))
@@ -484,3 +525,109 @@ def get_recent_job_runs(limit: int = 12) -> List[Dict[str, Any]]:
     rows = [dict(r) for r in cur.fetchall()]
     conn.close()
     return rows
+
+
+# === 兑换码权益解锁 ===
+def create_redeem_code(code: str, max_uses: int = 1, note: str = "", created_by: str = "whale_admin") -> Dict[str, Any]:
+    clean = code.strip().upper()
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT INTO redeem_codes (code, max_uses, used_count, note, created_by, created_at)
+        VALUES (?, ?, 0, ?, ?, ?)
+        ON CONFLICT(code) DO UPDATE SET max_uses = excluded.max_uses, note = excluded.note
+        """,
+        (clean, max_uses, note, created_by, datetime.now().isoformat()),
+    )
+    conn.commit()
+    cur.execute("SELECT * FROM redeem_codes WHERE code = ?", (clean,))
+    row = dict(cur.fetchone())
+    conn.close()
+    return row
+
+
+def redeem_unlock_code(user_id: str, code: str) -> Dict[str, Any]:
+    clean = code.strip().upper()
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM redeem_codes WHERE code = ?", (clean,))
+    rc = cur.fetchone()
+    if not rc:
+        conn.close()
+        return {"ok": False, "message": "无效的兑换码，请核对后重试"}
+    if rc["used_count"] >= rc["max_uses"]:
+        conn.close()
+        return {"ok": False, "message": "该兑换码已达使用上限"}
+
+    cur.execute("UPDATE redeem_codes SET used_count = used_count + 1 WHERE code = ?", (clean,))
+    cur.execute("UPDATE users SET unlocked = 1 WHERE user_id = ?", (user_id,))
+    conn.commit()
+    cur.execute("SELECT * FROM users WHERE user_id = ?", (user_id,))
+    u = cur.fetchone()
+    conn.close()
+    return {"ok": True, "message": "兑换成功！已永久解锁全部量化选股池", "user": dict(u) if u else None}
+
+
+# === 模拟持仓与止盈止损跟踪 ===
+def create_paper_position(
+    user_id: str,
+    code: str,
+    name: str,
+    sector: str,
+    entry_price: float,
+    shares: int,
+    stop_loss: float,
+    target_pressure: float,
+    note: str = "",
+) -> Dict[str, Any]:
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT INTO paper_positions (
+            user_id, code, name, sector, entry_price, shares, stop_loss, target_pressure, status, note, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
+        """,
+        (user_id, code, name, sector, entry_price, shares, stop_loss, target_pressure, note, datetime.now().isoformat()),
+    )
+    pid = cur.lastrowid
+    conn.commit()
+    cur.execute("SELECT * FROM paper_positions WHERE id = ?", (pid,))
+    pos = dict(cur.fetchone())
+    conn.close()
+    return pos
+
+
+def list_paper_positions(user_id: str) -> List[Dict[str, Any]]:
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT * FROM paper_positions WHERE user_id = ? ORDER BY status DESC, id DESC",
+        (user_id,),
+    )
+    rows = [dict(r) for r in cur.fetchall()]
+    conn.close()
+    return rows
+
+
+def close_paper_position(user_id: str, position_id: int, exit_price: float) -> Optional[Dict[str, Any]]:
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT * FROM paper_positions WHERE id = ? AND user_id = ?",
+        (position_id, user_id),
+    )
+    row = cur.fetchone()
+    if not row:
+        conn.close()
+        return None
+    cur.execute(
+        "UPDATE paper_positions SET status = 'closed', exit_price = ?, closed_at = ? WHERE id = ?",
+        (exit_price, datetime.now().isoformat(), position_id),
+    )
+    conn.commit()
+    cur.execute("SELECT * FROM paper_positions WHERE id = ?", (position_id,))
+    out = dict(cur.fetchone())
+    conn.close()
+    return out

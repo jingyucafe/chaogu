@@ -1,5 +1,14 @@
 <view class="chart-wrap">
-  <view class="chart-legend">
+  <!-- 手指按住 K 线时的十字光标查价浮窗 -->
+  <view class="hud-bar" wx:if="{{activeBar}}">
+    <text class="hud-date">{{activeBar.date}}</text>
+    <text class="hud-item">开 {{activeBar.open}}</text>
+    <text class="hud-item">高 {{activeBar.high}}</text>
+    <text class="hud-item">低 {{activeBar.low}}</text>
+    <text class="hud-item {{activeBar.pct>=0?'hud-up':'hud-dn'}}">收 {{activeBar.close}} ({{activeBar.pct>=0?'+':''}}{{activeBar.pct}}%)</text>
+    <text class="hud-sig" wx:if="{{activeBar.sigLabel}}" style="color:{{activeBar.sigColor}}">{{activeBar.sigLabel}}</text>
+  </view>
+  <view class="chart-legend" wx:else>
     <block wx:if="{{mode === 'shiquanshimei'}}">
       <text class="lg-item" style="color:#E83838">● 红色关注</text>
       <text class="lg-item" style="color:#8B5CF6">● 紫色减仓</text>
@@ -11,10 +20,18 @@
       <text class="lg-item" style="color:#2563EB">— 慢线EMA21</text>
       <text class="lg-item" style="color:#F97316">▓ 趋势通道</text>
     </block>
+    <text class="lg-tip">手指长按滑动查价</text>
   </view>
-  <canvas type="2d" id="klineCanvas" class="kline-canvas"></canvas>
+  <canvas
+    type="2d"
+    id="klineCanvas"
+    class="kline-canvas"
+    bindtouchstart="onTouch"
+    bindtouchmove="onTouch"
+    bindtouchend="onTouchEnd"
+  ></canvas>
   <view class="chart-foot" wx:if="{{chipPressure && stopLoss}}">
-    <text class="foot-tag foot-res">筹码压力 ¥{{chipPressure}}</text>
+    <text class="foot-tag foot-res">CYQ压力 ¥{{chipPressure}}</text>
     <text class="foot-tag foot-stop">建议止损 ¥{{stopLoss}}</text>
   </view>
 </view>

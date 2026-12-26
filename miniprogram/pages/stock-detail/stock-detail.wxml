@@ -8,9 +8,15 @@
           <text class="st-code">{{diag.stock.code}}</text>
         </view>
         <text class="st-sector">{{diag.stock.sector}}（板块 {{diag.stock.sector_pct>=0?'+':''}}{{diag.stock.sector_pct}}%）</text>
+        <view class="inst-badge-row" wx:if="{{diag.review.inst_badges && diag.review.inst_badges.length > 0}}">
+          <text class="inst-badge" wx:for="{{diag.review.inst_badges}}" wx:key="*this">{{item}}</text>
+        </view>
       </view>
-      <view class="wl-btn {{inWatchlist ? 'wl-btn-active' : ''}}" bindtap="toggleWatchlist">
-        {{inWatchlist ? '★ 已加自选' : '☆ 加自选'}}
+      <view class="head-actions">
+        <view class="wl-btn {{inWatchlist ? 'wl-btn-active' : ''}}" bindtap="toggleWatchlist">
+          {{inWatchlist ? '★ 已加自选' : '☆ 加自选'}}
+        </view>
+        <view class="paper-btn" bindtap="addPaperPosition">💼 模拟买入</view>
       </view>
     </view>
 
@@ -62,11 +68,12 @@
         <text class="sig-desc">快线 {{diag.qushiwang.current.fast}} / 慢线 {{diag.qushiwang.current.slow}} · 上轨 {{diag.qushiwang.current.upper}}</text>
       </view>
 
-      <!-- 原生 Canvas K 线叠加图 -->
+      <!-- 原生 Canvas K 线叠加图（v3.0 支持手指拖动十字线查价 + 右侧 CYQ 筹码峰） -->
       <kline-chart
         klines="{{diag.klines}}"
         sqsmSeries="{{diag.shiquanshimei.series}}"
         qswSeries="{{diag.qushiwang.series}}"
+        cyqHistogram="{{diag.cyq ? diag.cyq.histogram : []}}"
         mode="{{mode}}"
         chipPressure="{{diag.review.chip_pressure}}"
         stopLoss="{{diag.review.stop_loss}}"

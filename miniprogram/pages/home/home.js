@@ -3,6 +3,7 @@ const api = require('../../utils/api');
 Page({
   data: {
     dataSource: 'local_engine',
+    tradingSessionLabel: '',
     tail: { win_rate: 83.33, max_gain: 3.23 },
     early: { win_rate: 100.0, max_gain: 5.42 },
     newsChannels: ['7x24', '财经', '公司', '基金'],
@@ -27,6 +28,7 @@ Page({
         tail,
         early,
         dataSource: res.data_source || 'local_engine',
+        tradingSessionLabel: (res.trading_session && res.trading_session.label) || '',
       });
       this.loadNews(this.data.activeChannel, forceRefresh);
     } catch (e) {

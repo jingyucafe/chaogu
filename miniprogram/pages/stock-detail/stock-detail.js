@@ -34,4 +34,32 @@ Page({
     this.setData({ inWatchlist });
     wx.showToast({ title: inWatchlist ? '已加入自选股' : '已移出自选股', icon: 'none' });
   },
+
+  async addPaperPosition() {
+    const app = getApp();
+    const diag = this.data.diag;
+    if (!diag) return;
+    wx.showLoading({ title: '记入模拟持仓...' });
+    try {
+      if (app && !app.globalData.token) {
+        const loginRes = await api.login('鲸鱼策略师');
+        if (loginRes && loginRes.user) {
+          app.setLogin(loginRes.user, loginRes.token);
+        }
+      }
+      const res = await api.buyPaperPosition({
+        code: diag.stock.code,
+        name: diag.stock.name,
+        sector: diag.stock.sector || '',
+        entry_price: diag.stock.price,
+        shares: 1000,
+        stop_loss: diag.review.stop_loss,
+        target_pressure: diag.review.chip_pressure,
+        note: `尾盘8条体检${diag.review.score}分记入`,
+      });
+      wx.showToast({ title: (res && res.message) || '已记入模拟持仓', icon: 'success' });
+    } finally {
+      wx.hideLoading();
+    }
+  },
 });

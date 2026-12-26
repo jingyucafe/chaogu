@@ -4,19 +4,23 @@ const mock = require('./mockData');
 
 function request(path, method = 'GET', data = null) {
   const app = getApp();
+  const headers = { 'content-type': 'application/json' };
+  if (app && app.globalData && app.globalData.token) {
+    headers.Authorization = `Bearer ${app.globalData.token}`;
+  }
   return new Promise((resolve, reject) => {
     wx.request({
       url: `${config.API_BASE}${path}`,
       method,
       data: data || undefined,
       timeout: config.REQUEST_TIMEOUT,
-      header: { 'content-type': 'application/json' },
+      header: headers,
       success(res) {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           if (app && app.globalData) app.globalData.dataMode = 'live_api';
           resolve(res.data);
         } else {
-          reject(new Error(`HTTP ${res.statusCode}`));
+          reject(new Error((res.data && res.data.detail) || `HTTP ${res.statusCode}`));
         }
       },
       fail(err) {
@@ -257,21 +261,79 @@ module.exports = {
     );
   },
 
-  login(nickname = '鲸鱼策略师') {
+  login(nickname = '鲸鱼策略师', loginAs = 'admin') {
+    return new Promise((resolve) => {
+      const doPost = (wxCode) => {
+        withFallback(
+          () => request('/api/user/login', 'POST', { wx_code: wxCode, nickname, login_as: loginAs }),
+          () => ({
+            ok: true,
+            token: 'offline_demo_token',
+            user: { user_id: 'whale_admin', nickname, phone: '138****8888', role: loginAs, unlocked: loginAs === 'admin' ? 1 : 0 },
+          })
+        ).then(resolve);
+      };
+      if (typeof wx !== 'undefined' && wx.login) {
+        wx.login({
+          success: (r) => doPost(r.code || ''),
+          fail: () => doPost(''),
+        });
+      } else {
+        doPost('');
+      }
+    });
+  },
+
+  redeemCode(code) {
     return withFallback(
-      () => request('/api/user/login', 'POST', { nickname }),
+      () => request('/api/user/redeem', 'POST', { code }),
+      () => {
+        if (String(code).trim().toUpperCase() === 'WHALE2026') {
+          return { ok: true, message: '兑换成功！已解锁全部量化选股池', user: { user_id: 'whale_member', nickname: '鲸鱼会员', role: 'member', unlocked: 1 } };
+        }
+        return { ok: false, message: '离线体验兑换码请输入 WHALE2026' };
+      }
+    );
+  },
+
+  getPresets() {
+    return withFallback(
+      () => request('/api/strategies/tail/presets'),
       () => ({
-        ok: true,
-        user: { user_id: 'whale_admin', nickname, phone: '138****8888', role: 'admin', unlocked: 1 },
+        recommended_key: 'balanced',
+        presets: [
+          { key: 'bull', name: '放量牛市进攻版', params: Object.assign({}, mock.DEFAULT_TAIL_PARAMS, { pct_min: 3.5, pct_max: 6.5, turnover_max: 14, market_cap_max: 300, max_position_percentile: 0.82 }) },
+          { key: 'balanced', name: '震荡标准版（笔记原版）', params: mock.DEFAULT_TAIL_PARAMS },
+          { key: 'defense', name: '弱市防守反抽版', params: Object.assign({}, mock.DEFAULT_TAIL_PARAMS, { pct_min: 2.5, pct_max: 4.5, turnover_max: 8.5, max_position_percentile: 0.58, min_risk_reward_ratio: 2.0 }) },
+        ],
       })
     );
   },
 
-  submitFeedback(content, contact = '') {
-    const app = getApp();
-    const uid = (app && app.globalData && app.globalData.user && app.globalData.user.user_id) || 'whale_admin';
+  getPortfolio() {
     return withFallback(
-      () => request('/api/user/feedback', 'POST', { user_id: uid, content, contact }),
+      () => request('/api/portfolio'),
+      () => ({ summary: { open_count: 0, closed_count: 0, alerts_count: 0, total_pnl_amount: 0, total_pnl_pct: 0 }, open_positions: [], closed_positions: [] })
+    );
+  },
+
+  buyPaperPosition(payload) {
+    return withFallback(
+      () => request('/api/portfolio/buy', 'POST', payload),
+      () => ({ ok: true, message: `已模拟记入 ${payload.name}（止损¥${payload.stop_loss}）` })
+    );
+  },
+
+  closePaperPosition(positionId, exitPrice) {
+    return withFallback(
+      () => request(`/api/portfolio/${positionId}/close`, 'POST', { exit_price: exitPrice }),
+      () => ({ ok: true })
+    );
+  },
+
+  submitFeedback(content, contact = '') {
+    return withFallback(
+      () => request('/api/user/feedback', 'POST', { content, contact }),
       () => ({ ok: true, message: '感谢您的建议，已记录到本地反馈箱！' })
     );
   },

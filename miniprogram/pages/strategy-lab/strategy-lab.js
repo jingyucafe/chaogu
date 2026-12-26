@@ -20,17 +20,40 @@ Page({
       max_tail_spike_pct: 2.2,
     },
     defaults: null,
+    presets: [],
+    activePreset: 'balanced',
+    recommendedKey: 'balanced',
+    recommendedName: '震荡标准版',
     result: null,
     backtest: null,
   },
 
   async onLoad() {
-    const res = await api.getTailParams();
+    const [res, presetRes] = await Promise.all([api.getTailParams(), api.getPresets()]);
+    const presets = (presetRes && presetRes.presets) || [];
+    const recKey = (presetRes && presetRes.recommended_key) || 'balanced';
+    const recObj = presets.find((p) => p.key === recKey);
     this.setData({
       params: res.params || this.data.params,
       defaults: res.defaults || this.data.params,
+      presets,
+      recommendedKey: recKey,
+      recommendedName: recObj ? recObj.name : '震荡标准版',
     });
     this.runSimulation(false);
+  },
+
+  applyPreset(e) {
+    const key = e.currentTarget.dataset.key;
+    const found = this.data.presets.find((p) => p.key === key);
+    if (!found || !found.params) return;
+    this.setData({
+      activePreset: key,
+      params: Object.assign({}, this.data.params, found.params),
+    }, () => {
+      wx.showToast({ title: `已切换：${found.name}`, icon: 'none' });
+      this.runSimulation(false);
+    });
   },
 
   async runBacktest() {
