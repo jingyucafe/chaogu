@@ -9,6 +9,8 @@ Page({
     newsChannels: ['7x24', '财经', '公司', '基金'],
     activeChannel: '7x24',
     newsList: [],
+    displayedNews: [],
+    newsExpanded: false,
   },
 
   onShow() {
@@ -38,7 +40,20 @@ Page({
 
   async loadNews(channel, forceRefresh = false) {
     const res = await api.getNews(channel, forceRefresh);
-    this.setData({ newsList: res.items || [] });
+    const all = res.items || [];
+    this.setData({
+      newsList: all,
+      newsExpanded: false,
+      displayedNews: all.slice(0, 8),
+    });
+  },
+
+  toggleNewsExpand() {
+    const next = !this.data.newsExpanded;
+    this.setData({
+      newsExpanded: next,
+      displayedNews: next ? this.data.newsList : this.data.newsList.slice(0, 8),
+    });
   },
 
   switchNewsChannel(e) {

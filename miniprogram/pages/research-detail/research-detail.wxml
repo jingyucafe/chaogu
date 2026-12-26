@@ -6,15 +6,22 @@
       <text>{{article.published_at}} · {{article.reads}}阅读</text>
     </view>
 
-    <!-- 财经早读：导读/核心观点红框 -->
-    <view class="highlight-box" wx:if="{{article.highlights && article.highlights.length > 0}}">
-      <text class="hl-head">导读 / 核心观点：</text>
-      <text class="hl-item" wx:for="{{article.highlights}}" wx:key="*this">{{item}}</text>
+    <!-- 金字塔结构第一层：先看核心重点结论（适用于早读/首席观点/龙虎榜复盘全部栏目） -->
+    <view class="highlight-box" wx:if="{{(article.key_conclusions && article.key_conclusions.length > 0) || (article.highlights && article.highlights.length > 0)}}">
+      <text class="hl-head">{{article.conclusion_tag || '📌 30秒核心重点结论（先看重点）'}}</text>
+      <text class="hl-item" wx:for="{{article.key_conclusions || article.highlights}}" wx:key="*this">{{item}}</text>
+    </view>
+
+    <!-- 重点结论与详细内容分隔线 -->
+    <view class="detail-divider">
+      <view class="div-line"></view>
+      <text class="div-text">📖 以下为深度详细内容</text>
+      <view class="div-line"></view>
     </view>
 
     <!-- 龙虎榜复盘：一、市场情绪 -->
     <block wx:if="{{article.market_sentiment}}">
-      <view class="sec-center-title">一、市场情绪</view>
+      <view class="sec-center-title">一、市场情绪全景</view>
       <view class="sent-grid">
         <view class="sent-box">
           <text class="sent-val text-up">{{article.market_sentiment.turnover}}</text>
@@ -32,9 +39,9 @@
       <text class="rd-para">{{article.market_sentiment.summary}}</text>
     </block>
 
-    <!-- 龙虎榜复盘：二、资金聚焦（点击个股可直达K线诊断） -->
+    <!-- 龙虎榜复盘：二、资金聚焦（Top 8 净买入前列，点击直达K线诊断） -->
     <block wx:if="{{article.top_funds && article.top_funds.length > 0}}">
-      <view class="sec-center-title">二、资金聚焦（龙虎榜资金前三）</view>
+      <view class="sec-center-title">二、资金聚焦（龙虎榜净买入前列）</view>
       <view
         class="fund-card"
         wx:for="{{article.top_funds}}"
@@ -50,7 +57,7 @@
       </view>
     </block>
 
-    <!-- 龙虎榜复盘：三、连板天梯表（还原录屏 01:14） -->
+    <!-- 龙虎榜复盘：三、连板天梯表 -->
     <block wx:if="{{article.ladder && article.ladder.length > 0}}">
       <view class="sec-center-title">三、个股高度（连板天梯）</view>
       <view class="ladder-table">
@@ -61,7 +68,12 @@
       </view>
     </block>
 
-    <!-- 通用结构化分节（财经早读 / 首席观点） -->
+    <!-- 龙虎榜复盘：热门涨停板块梯队标签 -->
+    <view class="sec-rank-wrap" wx:if="{{article.sector_ranks && article.sector_ranks.length > 0}}">
+      <text class="sec-rank-pill" wx:for="{{article.sector_ranks}}" wx:key="sector">{{item.sector}} · {{item.count}}家涨停</text>
+    </view>
+
+    <!-- 通用结构化深度分节（财经早读 / 首席观点 / 龙虎榜策略推演） -->
     <block wx:if="{{article.sections && article.sections.length > 0}}">
       <view class="sec-block" wx:for="{{article.sections}}" wx:key="tag">
         <view class="sec-pill-wrap">
@@ -73,11 +85,11 @@
 
     <!-- 新股申购（财经早读） -->
     <view class="ipo-box" wx:if="{{article.ipo}}">
-      <view class="sec-center-title">二、新股申购</view>
+      <view class="sec-center-title">附：新股与可转债申购日历</view>
       <text class="ipo-line">新股(含北交所)：{{article.ipo.new_stocks}}</text>
       <text class="ipo-line">新可转债：{{article.ipo.new_bonds}}</text>
-      <text class="ipo-line">上市新股：<text class="text-up">{{article.ipo.listing_stocks}}</text></text>
-      <text class="ipo-line">上市可转债：{{article.ipo.listing_bonds}}</text>
+      <text class="ipo-line">当日上市新股：<text class="text-up">{{article.ipo.listing_stocks}}</text></text>
+      <text class="ipo-line">当日上市可转债：{{article.ipo.listing_bonds}}</text>
     </view>
 
     <view class="rd-source" wx:if="{{article.source}}">参考资料：{{article.source}}</view>

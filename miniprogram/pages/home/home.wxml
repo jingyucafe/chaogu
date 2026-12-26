@@ -130,11 +130,11 @@
       <!-- 7x24 时间轴电报 -->
       <block wx:if="{{activeChannel === '7x24'}}">
         <view class="news-date-head">
-          <text class="date-badge">25</text>
-          <text class="date-text">今天，12月25日，周五</text>
+          <text class="date-badge">26</text>
+          <text class="date-text">实时 7×24 快讯电报（共 {{newsList.length}} 条）</text>
         </view>
         <view class="timeline-list">
-          <view class="timeline-item" wx:for="{{newsList}}" wx:key="id">
+          <view class="timeline-item" wx:for="{{displayedNews}}" wx:key="id">
             <view class="tl-dot-col">
               <view class="tl-dot {{item.important ? 'tl-dot-red' : ''}}"></view>
               <view class="tl-line"></view>
@@ -150,12 +150,20 @@
       <!-- 财经 / 公司 / 基金 新闻列表 -->
       <block wx:else>
         <view class="article-feed">
-          <view class="feed-item" wx:for="{{newsList}}" wx:key="id">
+          <view class="feed-item" wx:for="{{displayedNews}}" wx:key="id">
             <text class="feed-title">{{item.title}}</text>
             <text class="feed-meta">{{item.source}}  {{item.time}}</text>
           </view>
         </view>
       </block>
+
+      <view
+        wx:if="{{newsList.length > 8}}"
+        bindtap="toggleNewsExpand"
+        style="text-align:center;padding:18rpx 0 6rpx;font-size:24rpx;color:#E53935;font-weight:700;border-top:1rpx solid #F3F4F6;margin-top:8rpx"
+      >
+        {{newsExpanded ? '收起部分快讯 ▴' : '展开全部 ' + newsList.length + ' 条实时快讯 ▾'}}
+      </view>
     </view>
 
     <view class="disclaimer">

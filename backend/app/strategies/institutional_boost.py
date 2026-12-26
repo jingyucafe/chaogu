@@ -77,7 +77,9 @@ def save_lhb_signals_batch(trade_date: str, top_funds: List[Dict[str, Any]], lad
         level = int(tier.get("boards") or 1)
         if level < 3:
             continue
-        for item in tier.get("stocks") or []:
+        for item in (tier.get("items") or tier.get("stocks") or []):
+            if not isinstance(item, dict):
+                continue
             code = str(item.get("code") or "").zfill(6)
             if not code:
                 continue

@@ -383,7 +383,7 @@ def fetch_stock_intraday(code: str) -> Dict[str, Any]:
     }
 
 
-def fetch_live_news(channel: str = "7x24", page_size: int = 20) -> List[Dict[str, Any]]:
+def fetch_live_news(channel: str = "7x24", page_size: int = 30) -> List[Dict[str, Any]]:
     """抓取真实实时财经快讯（东方财富 7x24 / 财经 / 公司 / 基金 四频道）"""
     col_map = {"7x24": "102", "财经": "103", "公司": "104", "基金": "105"}
     col = col_map.get(channel, "102")
@@ -413,7 +413,7 @@ def fetch_live_news(channel: str = "7x24", page_size: int = 20) -> List[Dict[str
         show_time = str(row.get("showTime") or "")
         hhmm = show_time[11:16] if len(show_time) >= 16 else now.strftime("%H:%M")
         code_id = str(row.get("code") or f"{channel}-{idx}")
-        important = str(row.get("titleColor") or "") in ("3", "red") or ("证监会" in summary or "央行" in summary)
+        important = str(row.get("titleColor") or "") in ("3", "red") or ("证监会" in summary or "央行" in summary or "国务院" in summary)
 
         if channel == "7x24":
             items.append(
@@ -430,6 +430,7 @@ def fetch_live_news(channel: str = "7x24", page_size: int = 20) -> List[Dict[str
                 {
                     "id": code_id,
                     "title": title or summary[:46],
+                    "summary": summary[:120] if summary and summary != title else "",
                     "source": "东方财富快讯",
                     "time": show_time[5:16] if len(show_time) >= 16 else hhmm,
                 }
@@ -438,12 +439,14 @@ def fetch_live_news(channel: str = "7x24", page_size: int = 20) -> List[Dict[str
 
 
 def fetch_lhb_and_ladder(trade_date_compact: Optional[str] = None) -> Dict[str, Any]:
-    """抓取当日真实龙虎榜净买入前列 + 涨停连板天梯（二板/三板/四板+）"""
+    """抓取当日真实龙虎榜净买入前列（Top 8）+ 涨停连板天梯 + 行业涨停分布"""
     dt_str = trade_date_compact or shanghai_now().strftime("%Y%m%d")
     iso_date = f"{dt_str[:4]}-{dt_str[4:6]}-{dt_str[6:8]}"
 
     top_funds: List[Dict[str, Any]] = []
-    ladder_map: Dict[int, List[str]] = {}
+    ladder_map: Dict[int, List[Dict[str, str]]] = {}
+    sector_zt_counts: Dict[str, int] = {}
+    zt_sector_by_code: Dict[str, str] = {}
     limit_up_count = 0
 
     with _client(timeout=10.0, referer="https://quote.eastmoney.com/") as client:
@@ -463,9 +466,15 @@ def fetch_lhb_and_ladder(trade_date_compact: Optional[str] = None) -> Dict[str, 
             limit_up_count = len(zt_data)
             for row in zt_data:
                 lbc = int(_safe_float(row.get("lbc"), 1))
+                code = str(row.get("c") or "").zfill(6)
                 name = str(row.get("n") or "").strip()
+                hy = str(row.get("hybk") or "").strip()
+                if hy:
+                    sector_zt_counts[hy] = sector_zt_counts.get(hy, 0) + 1
+                    if code:
+                        zt_sector_by_code[code] = hy
                 if lbc >= 2 and name:
-                    ladder_map.setdefault(lbc, []).append(name)
+                    ladder_map.setdefault(lbc, []).append({"code": code, "name": name, "sector": hy})
         except Exception:
             pass
 
@@ -475,7 +484,7 @@ def fetch_lhb_and_ladder(trade_date_compact: Optional[str] = None) -> Dict[str, 
                 params={
                     "sortColumns": "BILLBOARD_NET_AMT",
                     "sortTypes": "-1",
-                    "pageSize": 10,
+                    "pageSize": 20,
                     "pageNumber": 1,
                     "reportName": "RPT_DAILYBILLBOARD_DETAILSNEW",
                     "columns": "SECURITY_CODE,SECURITY_NAME_ABBR,TRADE_DATE,EXPLANATION,BILLBOARD_NET_AMT,CHANGE_RATE",
@@ -490,31 +499,47 @@ def fetch_lhb_and_ladder(trade_date_compact: Optional[str] = None) -> Dict[str, 
                     continue
                 seen.add(code)
                 net_amt = round(_safe_float(row.get("BILLBOARD_NET_AMT")) / 1e8, 2)
+                chg = round(_safe_float(row.get("CHANGE_RATE")), 2)
+                sec = zt_sector_by_code.get(code) or "龙虎榜焦点"
                 top_funds.append(
                     {
                         "code": code,
                         "name": str(row.get("SECURITY_NAME_ABBR") or code),
-                        "sector": "龙虎榜焦点",
+                        "sector": sec,
+                        "pct": chg,
                         "net_buy": f"{net_amt:.2f}亿元",
                         "reason": str(row.get("EXPLANATION") or "日涨幅偏离值达标上榜"),
                     }
                 )
-                if len(top_funds) >= 5:
+                if len(top_funds) >= 8:
                     break
         except Exception:
             pass
 
-    label_names = {2: "二板", 3: "三板", 4: "四板", 5: "五板"}
+    label_names = {2: "二板", 3: "三板", 4: "四板", 5: "五板", 6: "六板", 7: "七板"}
     ladder: List[Dict[str, Any]] = []
     for board in sorted(ladder_map.keys(), reverse=True):
         lbl = label_names.get(board, f"{board}板")
-        ladder.append({"level": lbl, "stocks": ladder_map[board][:8]})
+        ladder.append(
+            {
+                "level": lbl,
+                "boards": board,
+                "stocks": [x["name"] for x in ladder_map[board][:10]],
+                "items": ladder_map[board][:10],
+            }
+        )
+
+    sector_ranks = [
+        {"sector": k, "count": v}
+        for k, v in sorted(sector_zt_counts.items(), key=lambda kv: -kv[1])[:6]
+    ]
 
     return {
         "trade_date": iso_date,
         "limit_up_count": limit_up_count,
         "top_funds": top_funds,
         "ladder": ladder,
+        "sector_ranks": sector_ranks,
     }
 
 
