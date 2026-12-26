@@ -16,8 +16,10 @@
 from typing import Any, Dict, List, Tuple
 
 from app.config import DEFAULT_TAIL_PARAMS, TailStrategyParams
+from app.indicators.cyq_chips import compute_cyq_distribution
 from app.indicators.qushiwang import compute_qushiwang
 from app.indicators.shiquanshimei import compute_shiquanshimei
+from app.strategies.risk_guard import check_red_flags
 
 
 def _calc_ma(values: List[float], window: int) -> float:
@@ -61,9 +63,11 @@ def _check_volume_and_ma(klines: List[Dict[str, Any]]) -> Tuple[bool, bool, Dict
 
 
 def analyze_review_four_dimensions(
-    stock: Dict[str, Any], params: TailStrategyParams
+    stock: Dict[str, Any],
+    params: TailStrategyParams,
+    enable_red_flag_check: bool = True,
 ) -> Dict[str, Any]:
-    """复选 4 维实战体检（不仅用于筛选，也直接展示在个股详情页）"""
+    """复选 5 维实战体检（原笔记4条 + 2.0新增：CYQ真实筹码分布 + 30日公告排雷）"""
     klines = stock["klines"]
     closes = [k["close"] for k in klines]
     highs = [k["high"] for k in klines]
@@ -72,6 +76,7 @@ def analyze_review_four_dimensions(
 
     sqsm = compute_shiquanshimei(klines)
     qsw = compute_qushiwang(klines)
+    cyq = compute_cyq_distribution(klines, latest_turnover_pct=stock.get("turnover", 6.0))
     sqsm_sig = sqsm["current_signal"]
     qsw_sig = qsw["current_trend"]
 
@@ -84,7 +89,7 @@ def analyze_review_four_dimensions(
     resonance_label = (
         f"强共振（{stock['sector']} {sector_pct:+.2f}%{'，' + str(sector_limit_up) + '家涨停' if sector_limit_up > 0 else ''}）"
         if sector_ok
-        else f"警惕一日游（板块{sector_pct:+.2f}%，共振偏弱）"
+        else f"警惕一日游（{stock['sector']} {sector_pct:+.2f}%，共振偏弱）"
     )
 
     # === 复选②：位置分位（低位企稳 vs 高位滞涨诱多）===
@@ -107,29 +112,21 @@ def analyze_review_four_dimensions(
     else:
         position_label = f"中位加速安全区（60日分位 {int(pos_60*100)}%）"
 
-    # === 复选③：筹码压力位 & 自动止损位 ===
-    # 估算上方筹码压力区（近60日有效套牢密集区）与下方短线止损支撑（MA10与近5日低点，控制单笔止损在3.5%~6%）
+    # === 复选③：CYQ 真实筹码分布压力位 & 自动止损位 ===
     ma10 = _calc_ma(closes, 10)
     recent_5_low = min(lows[-5:])
-    raw_stop = min(ma10 * 0.99, recent_5_low * 0.992)
+    raw_stop = min(ma10 * 0.99, recent_5_low * 0.992, cyq["lower_support"] or cur_price * 0.95)
     stop_loss = round(max(cur_price * 0.945, min(raw_stop, cur_price * 0.962)), 2)
 
-    # 基于成交量加权分布估算上方筹码密集压力位
-    upper_bars = [k for k in klines[-60:] if k["high"] > cur_price * 1.06]
-    if upper_bars:
-        weighted_res = sum(k["high"] * k["volume"] for k in upper_bars) / max(
-            sum(k["volume"] for k in upper_bars), 1
-        )
-        chip_pressure = round(max(weighted_res, cur_price * 1.09), 2)
-    else:
-        # 突破平台无明显套牢筹码，给上方 12% 空间测算
-        chip_pressure = round(cur_price * 1.12, 2)
-
+    chip_pressure = cyq["upper_pressure"] if cyq["upper_pressure"] > cur_price * 1.04 else round(cur_price * 1.12, 2)
     upside_pct = round((chip_pressure - cur_price) / cur_price * 100, 2)
     risk_pct = round(max((cur_price - stop_loss) / cur_price * 100, 1.5), 2)
     rr_ratio = round(upside_pct / risk_pct, 2)
     chip_pass = rr_ratio >= params.min_risk_reward_ratio
-    chip_label = f"筹码压力 ¥{chip_pressure}（+{upside_pct}%）｜建议止损 ¥{stop_loss}（-{risk_pct}%）｜盈亏比 {rr_ratio}:1"
+    chip_label = (
+        f"CYQ获利盘 {cyq['profit_ratio']}% · 集中度 {cyq['concentration_90']}%｜"
+        f"压力 ¥{chip_pressure}（+{upside_pct}%）｜止损 ¥{stop_loss}（-{risk_pct}%）｜盈亏比 {rr_ratio}:1"
+    )
 
     # === 复选④：分时健康度（不要尾盘偷袭拉升，防高位派发）===
     intraday = stock.get("intraday", {})
@@ -147,19 +144,31 @@ def analyze_review_four_dimensions(
     else:
         intraday_label = f"分时健康稳升（全天{int(above_avg_ratio*100)}%时间稳站均价线上方）"
 
+    # === 复选⑤（2.0 新增）：近 30 日公告与基本面排雷 ===
+    red_flag = (
+        check_red_flags(stock["code"], stock["name"])
+        if enable_red_flag_check
+        else {"passed": True, "risk_level": "safe", "critical_flags": [], "warn_flags": [], "summary": "排雷通过", "recent_notices": []}
+    )
+    red_flag_pass = bool(red_flag["passed"])
+
     # 综合评分与风险标签
-    score = 55
+    score = 52
     if sector_ok:
-        score += 14
+        score += 13
     if indicator_ok:
         score += 10
     if position_pass:
         score += 10
     if chip_pass:
         score += 6
+    if cyq["is_locked_chips"]:
+        score += 4
     if intraday_pass:
         score += 5
-    score = min(99, max(20, score))
+    if not red_flag_pass:
+        score -= 30
+    score = min(99, max(15, score))
 
     warnings: List[str] = []
     if not sector_ok:
@@ -170,8 +179,12 @@ def analyze_review_four_dimensions(
         warnings.append("尾盘偷袭拉升")
     if not chip_pass:
         warnings.append("上方筹码偏近")
+    if not red_flag_pass:
+        warnings.append("公告重大雷点拦截")
+    elif red_flag["warn_flags"]:
+        warnings.append(red_flag["warn_flags"][0][:12])
 
-    review_pass = resonance_pass and position_pass and chip_pass and intraday_pass
+    review_pass = resonance_pass and position_pass and chip_pass and intraday_pass and red_flag_pass
 
     return {
         "review_pass": review_pass,
@@ -181,6 +194,8 @@ def analyze_review_four_dimensions(
         "shiquanshimei_color": sqsm_sig["color"],
         "qushiwang": qsw_sig["label"],
         "qushiwang_score": qsw_sig["score"],
+        "cyq": cyq,
+        "red_flag": red_flag,
         "dimensions": [
             {
                 "key": "resonance",
@@ -197,7 +212,7 @@ def analyze_review_four_dimensions(
             },
             {
                 "key": "chip_stop",
-                "title": "③ 筹码压力与止损",
+                "title": "③ CYQ筹码压力与止损",
                 "passed": chip_pass,
                 "detail": chip_label,
                 "chip_pressure": chip_pressure,
@@ -211,6 +226,12 @@ def analyze_review_four_dimensions(
                 "detail": intraday_label,
                 "tail_15m_jump": tail_jump,
                 "above_avg_ratio": above_avg_ratio,
+            },
+            {
+                "key": "red_flag",
+                "title": "⑤ 30日公告与基本面排雷",
+                "passed": red_flag_pass,
+                "detail": red_flag["summary"],
             },
         ],
         "stop_loss": stop_loss,

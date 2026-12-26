@@ -14,6 +14,7 @@ from app.data.live_fetcher import shanghai_now
 from app.data.provider import get_live_spot_and_sectors, get_stock_with_kline_and_intraday
 from app.database import get_previous_pick, record_job_run, save_daily_pick
 from app.strategies.early_session import run_early_strategy
+from app.strategies.risk_guard import evaluate_market_regime
 from app.strategies.short_momentum import run_short_momentum_strategy
 from app.strategies.tail_session import run_tail_strategy
 
@@ -23,7 +24,6 @@ def _enrich_candidates(candidates: List[Dict[str, Any]], max_fetch: int = 40) ->
     targets = candidates[:max_fetch]
     enriched: List[Dict[str, Any]] = []
 
-    # 如果候选股已经自带 K 线（如演示池），直接返回
     if targets and all("klines" in s for s in targets):
         return targets
 
@@ -41,16 +41,34 @@ def _enrich_candidates(candidates: List[Dict[str, Any]], max_fetch: int = 40) ->
     return enriched
 
 
+def _diversify_by_sector(stocks: List[Dict[str, Any]], max_per_sector: int = 2) -> List[Dict[str, Any]]:
+    """行业正交分散（借鉴 AlphaSift）：防止精选股全押在同一个板块导致同涨同跌"""
+    if len(stocks) <= 3:
+        return stocks
+    counts: Dict[str, int] = {}
+    out: List[Dict[str, Any]] = []
+    for s in stocks:
+        sec = s.get("sector") or "其他"
+        if counts.get(sec, 0) < max_per_sector:
+            out.append(s)
+            counts[sec] = counts.get(sec, 0) + 1
+    return out
+
+
 def scan_tail_live(
     params: TailStrategyParams = DEFAULT_TAIL_PARAMS,
     save_snapshot: bool = False,
     lock_snapshot: bool = False,
     force_refresh: bool = False,
 ) -> Dict[str, Any]:
-    """执行全市场两阶段尾盘量化选股（支持实盘 5000+ 只自动切换演示兜底）"""
+    """执行全市场两阶段尾盘量化选股（含第0条大盘熔断 + 8条规则 + 30日公告排雷 + 行业分散）"""
     spot_res = get_live_spot_and_sectors(force_refresh=force_refresh)
     spot = spot_res["stocks"]
+    sectors = spot_res.get("sectors") or {}
     source = spot_res["source"]
+
+    # 第 0 条：大盘情绪择时熔断体检
+    market_regime = evaluate_market_regime(spot, sectors)
 
     # 第一阶段：全市场内存海选 ①②③
     s1 = [s for s in spot if params.pct_min <= s["pct"] <= params.pct_max]
@@ -65,20 +83,20 @@ def scan_tail_live(
         for s in s2
         if params.market_cap_min <= s["market_cap"] <= params.market_cap_max
     ]
-    # 优先按量比+板块涨幅排序，挑前 40 只拉深度 K 线和分时
     s3.sort(key=lambda x: (-x.get("sector_pct", 0.0), -x["volume_ratio"]))
 
-    # 第二阶段：仅对初筛通过的标的并发拉取真实 60 日 K 线与分时
+    # 第二阶段：仅对初筛通过的标的并发拉取真实 60 日 K 线、真实行业与分时
     enriched = _enrich_candidates(s3, max_fetch=40)
 
     stage1_counts = {"total": len(spot), "s1": len(s1), "s2": len(s2), "s3": len(s3)}
     result = run_tail_strategy(enriched, params=params, stage1_counts=stage1_counts)
+    result["stocks"] = _diversify_by_sector(result["stocks"], max_per_sector=2)
+    result["market_regime"] = market_regime
     result["data_source"] = source
 
     trade_date = shanghai_now().strftime("%Y-%m-%d")
     result["trade_date"] = trade_date
 
-    # 若数据库已有昨日选股快照，用真实的昨日 Top3 替换演示占位
     prev = get_previous_pick("tail", trade_date)
     if prev and prev["stocks"]:
         sorted_prev = sorted(prev["stocks"], key=lambda x: -x.get("next_day_high", 0.0))[:3]
@@ -109,7 +127,7 @@ def scan_tail_live(
             job_name="tail_lock" if lock_snapshot else "tail_scan",
             status="ok",
             data_source=source,
-            summary=f"全市场{len(spot)}只 → 初筛{len(s3)}只 → 精选{len(result['stocks'])}只（拦截{len(result['intercepted'])}只）",
+            summary=f"[{market_regime['badge']}] 全市场{len(spot)}只 → 初筛{len(s3)}只 → 精选{len(result['stocks'])}只（拦截{len(result['intercepted'])}只）",
         )
 
     return result

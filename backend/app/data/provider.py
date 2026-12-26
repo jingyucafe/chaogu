@@ -54,15 +54,13 @@ def get_live_spot_and_sectors(force_refresh: bool = False) -> Dict[str, Any]:
                         sec = s["sector"]
                         limit_up_by_sector[sec] = limit_up_by_sector.get(sec, 0) + 1
 
-                # 计算板块基准涨跌幅（当新浪行情未带个股细分板块时，采用当日领涨行业前5均值作为市场共振基准）
-                top_sector_avg = 0.0
-                if sectors:
-                    top5 = sorted(sectors.values(), key=lambda x: -x["pct"])[:5]
-                    top_sector_avg = round(sum(x["pct"] for x in top5) / max(len(top5), 1), 2)
+                from app.data.sector_map import get_cached_sector_map, match_sector_pct
 
+                cached_sec_map = get_cached_sector_map()
                 for s in spot:
-                    sec_info = sectors.get(s["sector"])
-                    s["sector_pct"] = sec_info["pct"] if sec_info else top_sector_avg
+                    if s["sector"] in ("", "A股热点", "综合行业") and s["code"] in cached_sec_map:
+                        s["sector"] = cached_sec_map[s["code"]]
+                    s["sector_pct"] = match_sector_pct(s["sector"], sectors)
                     s["sector_limit_up"] = limit_up_by_sector.get(s["sector"], 0)
 
                 _SPOT_CACHE.update(
@@ -94,17 +92,20 @@ def get_stock_universe(force_refresh: bool = False) -> Dict[str, Any]:
 
 
 def get_stock_with_kline_and_intraday(code: str, spot_hint: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
-    """获取单只股票完整数据（行情 + 真实60日K线 + 真实分时曲线 + 精确量比），带短期缓存"""
+    """获取单只股票完整数据（行情 + 真实行业板块 + 真实60日K线 + 真实分时曲线 + 精确量比），带短期缓存"""
+    from app.data.sector_map import fetch_and_cache_real_sector, match_sector_pct
+
     c = str(code).strip().zfill(6)
     now = time.time()
     cached = _KLINE_CACHE.get(c)
     if cached and (now - cached["fetched_at"]) < _KLINE_TTL_SEC:
         return cached["stock"]
 
+    spot_all = get_live_spot_and_sectors()
+    sectors = spot_all.get("sectors") or {}
     base = dict(spot_hint) if spot_hint else None
     if base is None:
-        universe_res = get_live_spot_and_sectors()
-        for s in universe_res["stocks"]:
+        for s in spot_all["stocks"]:
             if s["code"] == c:
                 base = dict(s)
                 break
@@ -115,14 +116,16 @@ def get_stock_with_kline_and_intraday(code: str, spot_hint: Optional[Dict[str, A
             if len(klines) >= 22:
                 intraday = live_fetcher.fetch_stock_intraday(c)
                 rq = intraday.get("real_quote") or {}
+                real_sec = fetch_and_cache_real_sector(c)
                 if base is None:
                     last_k = klines[-1]
+                    sec_name = real_sec or "A股"
                     base = {
                         "code": c,
                         "name": rq.get("name") or c,
                         "pinyin": "",
-                        "sector": "A股",
-                        "sector_pct": 1.2,
+                        "sector": sec_name,
+                        "sector_pct": match_sector_pct(sec_name, sectors) if sectors else 1.2,
                         "sector_limit_up": 1,
                         "price": rq.get("price") or last_k["close"],
                         "pct": rq.get("pct") if rq.get("pct") is not None else last_k["pct"],
@@ -137,6 +140,10 @@ def get_stock_with_kline_and_intraday(code: str, spot_hint: Optional[Dict[str, A
                         base["volume_ratio"] = intraday["real_vol_ratio"]
                     if rq.get("name"):
                         base["name"] = rq["name"]
+                    if real_sec:
+                        base["sector"] = real_sec
+                        if sectors:
+                            base["sector_pct"] = match_sector_pct(real_sec, sectors)
                 base["klines"] = klines
                 base["intraday"] = intraday
                 base["data_source"] = "eastmoney_live"

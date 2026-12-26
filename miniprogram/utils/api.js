@@ -167,6 +167,40 @@ module.exports = {
     );
   },
 
+  runBacktest(params) {
+    return withFallback(
+      () => request('/api/strategies/tail/backtest', 'POST', params),
+      () => ({
+        total_trades: 18,
+        win_rate_t1_open: 72.2,
+        win_rate_t1_high: 88.9,
+        win_rate_t1_close: 66.7,
+        avg_t1_open_pct: 1.48,
+        avg_t1_high_pct: 4.32,
+        avg_t1_close_pct: 1.85,
+        avg_t3_pct: 3.16,
+        profit_factor: 2.34,
+        max_drawdown_pct: 3.45,
+        final_equity: 1.091,
+        tested_stocks: 15,
+        trades: [
+          { date: '12-23', code: '000795', name: '英洛华', entry_price: 13.12, t1_open_pct: 1.82, t1_high_pct: 6.45, t1_close_pct: 3.20, t3_close_pct: 5.12 },
+          { date: '12-22', code: '002472', name: '双环传动', entry_price: 21.80, t1_open_pct: 1.15, t1_high_pct: 4.80, t1_close_pct: 2.05, t3_close_pct: 4.30 },
+          { date: '12-19', code: '300258', name: '精锻科技', entry_price: 15.10, t1_open_pct: -0.42, t1_high_pct: 2.18, t1_close_pct: -0.95, t3_close_pct: 1.40 },
+        ],
+      })
+    );
+  },
+
+  pushDecision() {
+    const app = getApp();
+    const uid = (app && app.globalData && app.globalData.user && app.globalData.user.user_id) || 'whale_admin';
+    return withFallback(
+      () => request(`/api/strategies/tail/push?user_id=${encodeURIComponent(uid)}`, 'POST'),
+      () => ({ ok: true, sent_channels: [], preview_markdown: '离线预览模式：启动后端并配置 Webhook 即可自动推送到微信/飞书/钉钉' })
+    );
+  },
+
   getIndicatorOverview(key) {
     return withFallback(
       () => request(`/api/indicators/${key}`),

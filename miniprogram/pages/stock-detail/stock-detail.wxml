@@ -73,9 +73,9 @@
       />
     </view>
 
-    <!-- 复选 4 维实战体检报告（完全落地手写笔记复选4条！） -->
+    <!-- 复选 5 维实战体检报告（原4条 + CYQ筹码 + 30日公告排雷） -->
     <view class="card">
-      <view class="sec-head">🛡 复选 4 维实战防坑体检</view>
+      <view class="sec-head">🛡 复选 5 维实战防坑体检</view>
       <view class="dim-item" wx:for="{{diag.review.dimensions}}" wx:key="key">
         <view class="flex-between">
           <text class="dim-title">{{item.title}}</text>
@@ -85,8 +85,50 @@
       </view>
     </view>
 
+    <!-- 2.0 新增：CYQ 真实筹码分布概览 -->
+    <view class="card" wx:if="{{diag.cyq}}">
+      <view class="sec-head">🧱 CYQ 筹码分布（换手衰减模型）</view>
+      <view class="kv-grid" style="background:#FFF9F8">
+        <view class="kv-box">
+          <text class="kv-lbl">当前获利盘</text>
+          <text class="kv-val text-up">{{diag.cyq.profit_ratio}}%</text>
+        </view>
+        <view class="kv-box">
+          <text class="kv-lbl">平均成本</text>
+          <text class="kv-val">¥{{diag.cyq.avg_cost}}</text>
+        </view>
+        <view class="kv-box">
+          <text class="kv-lbl">90%集中度</text>
+          <text class="kv-val">{{diag.cyq.concentration_90}}%</text>
+        </view>
+        <view class="kv-box">
+          <text class="kv-lbl">筹码主峰</text>
+          <text class="kv-val">¥{{diag.cyq.main_peak_price}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 2.0 新增：AI 多空辩论终审决策卡 -->
+    <view class="card" wx:if="{{diag.ai_debate}}">
+      <view class="flex-between" style="margin-bottom:14rpx">
+        <text class="sec-head" style="margin-bottom:0">🤖 AI 多空辩论终审</text>
+        <text class="pill-tag" style="color:#FFFFFF;background:{{diag.ai_debate.verdict_color}}">{{diag.ai_debate.verdict}} · {{diag.ai_debate.confidence}}分</text>
+      </view>
+      <view style="background:#FEF2F2;border-radius:14rpx;padding:16rpx;margin-bottom:12rpx">
+        <text style="display:block;font-size:24rpx;font-weight:700;color:#DC2626;margin-bottom:6rpx">🐂 多头核心逻辑</text>
+        <text wx:for="{{diag.ai_debate.bull_points}}" wx:key="*this" style="display:block;font-size:22rpx;color:#374151;line-height:1.55;margin-bottom:4rpx">• {{item}}</text>
+      </view>
+      <view style="background:#ECFDF5;border-radius:14rpx;padding:16rpx;margin-bottom:12rpx">
+        <text style="display:block;font-size:24rpx;font-weight:700;color:#059669;margin-bottom:6rpx">🐻 空头挑刺风控</text>
+        <text wx:for="{{diag.ai_debate.bear_points}}" wx:key="*this" style="display:block;font-size:22rpx;color:#374151;line-height:1.55;margin-bottom:4rpx">• {{item}}</text>
+      </view>
+      <view style="background:#F8FAFC;border-radius:14rpx;padding:16rpx;font-size:22rpx;color:#1F2430;line-height:1.6">
+        <text style="font-weight:700">📋 决策仪表盘：</text>{{diag.ai_debate.dashboard.action_plan}}
+      </view>
+    </view>
+
     <view class="disclaimer">
-      风险提示：以上 K 线信号、筹码压力位与建议止损价均由量化模型自动测算，仅供学习复盘参考，不构成买卖建议。
+      风险提示：以上 K 线信号、CYQ筹码压力位、多空辩论与建议止损价均由量化模型自动测算，仅供学习复盘参考，不构成买卖建议。
     </view>
   </view>
 </view>

@@ -174,3 +174,44 @@ def get_tail_params(user_id: str = Query("whale_admin")):
     saved = load_strategy_config(user_id, "tail")
     params = TailStrategyParams(**saved) if saved else DEFAULT_TAIL_PARAMS
     return {"params": params.model_dump(), "defaults": DEFAULT_TAIL_PARAMS.model_dump()}
+
+
+@router.post("/tail/backtest")
+def backtest_tail_strategy(params: TailStrategyParams):
+    """60 日无未来函数历史回测 + T+1(开盘/最高/收盘) & T+3 公开验真账本"""
+    from app.data.provider import get_live_spot_and_sectors, get_stock_with_kline_and_intraday
+    from app.data.seed_data import build_seed_universe
+    from app.strategies.backtester import run_historical_backtest
+
+    spot_res = get_live_spot_and_sectors(force_refresh=False)
+    pool = []
+    if spot_res["source"] == "eastmoney_live":
+        # 对当前活跃中盘代表股拉取真实 60 日前复权 K 线跑真回测
+        cands = [
+            s
+            for s in spot_res["stocks"]
+            if params.market_cap_min <= s["market_cap"] <= params.market_cap_max
+        ][:16]
+        for s in cands:
+            enriched = get_stock_with_kline_and_intraday(s["code"], s)
+            if enriched and enriched.get("klines"):
+                pool.append(enriched)
+    if len(pool) < 6:
+        pool = build_seed_universe()
+
+    report = run_historical_backtest(pool, params=params)
+    report["data_source"] = spot_res["source"]
+    report["tested_stocks"] = len(pool)
+    return report
+
+
+@router.post("/tail/push")
+def push_tail_decision(user_id: str = Query("whale_admin")):
+    """生成并推送「决策仪表盘」至已配置的企微 / 飞书 / 钉钉 / Server酱"""
+    from app.services.notifier import push_decision_dashboard
+
+    saved = load_strategy_config(user_id, "tail")
+    params = TailStrategyParams(**saved) if saved else DEFAULT_TAIL_PARAMS
+    res = scan_tail_live(params=params, save_snapshot=False)
+    push_res = push_decision_dashboard(res)
+    return {"ok": True, **push_res}

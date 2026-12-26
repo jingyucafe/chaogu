@@ -21,6 +21,7 @@ Page({
     },
     defaults: null,
     result: null,
+    backtest: null,
   },
 
   async onLoad() {
@@ -30,6 +31,16 @@ Page({
       defaults: res.defaults || this.data.params,
     });
     this.runSimulation(false);
+  },
+
+  async runBacktest() {
+    wx.showLoading({ title: '60日逐日回测中...' });
+    try {
+      const report = await api.runBacktest(this.data.params);
+      this.setData({ backtest: report });
+    } finally {
+      wx.hideLoading();
+    }
   },
 
   onNumInput(e) {

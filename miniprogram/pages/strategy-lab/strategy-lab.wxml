@@ -87,7 +87,35 @@
     <!-- 操作按钮 -->
     <view class="action-bar">
       <view class="btn-outline reset-btn" bindtap="resetDefaults">恢复默认</view>
-      <view class="btn-primary run-btn" bindtap="runSimulation">⚡ 实时试算并保存</view>
+      <view class="btn-primary run-btn" bindtap="runSimulation">⚡ 试算并保存</view>
+    </view>
+
+    <!-- 2.0 新增：60日无未来函数历史回测入口 -->
+    <view class="card">
+      <view class="flex-between" style="margin-bottom:14rpx">
+        <text class="group-head" style="margin-bottom:0;border:none;padding:0">📈 60日真实历史回测（T+1/T+3验真）</text>
+        <view class="btn-outline" style="height:54rpx;line-height:50rpx;font-size:22rpx;padding:0 20rpx" bindtap="runBacktest">开始回测</view>
+      </view>
+      <block wx:if="{{backtest}}">
+        <view style="display:flex;justify-content:space-between;background:#FFF9F8;padding:18rpx;border-radius:14rpx;margin-bottom:14rpx;text-align:center">
+          <view><text style="display:block;font-size:30rpx;font-weight:800;color:#E53935">{{backtest.win_rate_t1_open}}%</text><text style="font-size:20rpx;color:#8A92A6">T+1开盘胜率</text></view>
+          <view><text style="display:block;font-size:30rpx;font-weight:800;color:#E53935">{{backtest.avg_t1_high_pct}}%</text><text style="font-size:20rpx;color:#8A92A6">次日最高均益</text></view>
+          <view><text style="display:block;font-size:30rpx;font-weight:800;color:#059669">{{backtest.profit_factor}}</text><text style="font-size:20rpx;color:#8A92A6">盈亏比</text></view>
+          <view><text style="display:block;font-size:30rpx;font-weight:800;color:#4B5563">-{{backtest.max_drawdown_pct}}%</text><text style="font-size:20rpx;color:#8A92A6">最大回撤</text></view>
+        </view>
+        <view style="font-size:21rpx;color:#6B7280;margin-bottom:10rpx">共触发 {{backtest.total_trades}} 笔信号（扣千1.5费用）｜T+1收盘均益 {{backtest.avg_t1_close_pct}}%｜T+3均益 {{backtest.avg_t3_pct}}%</view>
+        <view class="res-item" wx:for="{{backtest.trades}}" wx:key="date">
+          <view>
+            <text class="res-name">{{item.name}}（{{item.code}}）</text>
+            <text class="res-meta">{{item.date}} 尾盘 ¥{{item.entry_price}} 入选</text>
+          </view>
+          <view class="res-right">
+            <text style="font-size:22rpx;color:{{item.t1_open_pct>=0?'#E53935':'#10B981'}}">开 {{item.t1_open_pct>=0?'+':''}}{{item.t1_open_pct}}%</text>
+            <text style="display:block;font-size:21rpx;color:#6B7280">高 {{item.t1_high_pct>=0?'+':''}}{{item.t1_high_pct}}% · 3日 {{item.t3_close_pct>=0?'+':''}}{{item.t3_close_pct}}%</text>
+          </view>
+        </view>
+      </block>
+      <view wx:else style="font-size:23rpx;color:#8A92A6">点击「开始回测」用过去 60 个交易日真实 K 线逐日验算你的 8 条规则，杜绝纸上谈兵。</view>
     </view>
 
     <!-- 实时试算漏斗与结果 -->

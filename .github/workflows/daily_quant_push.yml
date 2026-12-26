@@ -1,0 +1,56 @@
+name: 鲸鱼智投 - 交易日定时选股与决策推送
+
+# 零成本云端自动运行（借鉴 daily_stock_analysis）
+# 在仓库 Settings -> Secrets and variables -> Actions 中填入任意推送密钥即可自动收到推送：
+# WECOM_WEBHOOK_URL / FEISHU_WEBHOOK_URL / DINGTALK_WEBHOOK_URL / SERVERCHAN_SENDKEY / LLM_API_KEY
+on:
+  schedule:
+    # 北京时间 周一至周五 09:26 (UTC 01:26) 早盘选股推送
+    - cron: '26 1 * * 1-5'
+    # 北京时间 周一至周五 14:32 (UTC 06:32) 尾盘8条规则选股推送
+    - cron: '32 6 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      strategy:
+        description: '运行策略 (tail / early)'
+        required: false
+        default: 'tail'
+
+jobs:
+  run-quant-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run 鲸鱼智投 live scan & push decision dashboard
+        env:
+          WECOM_WEBHOOK_URL: ${{ secrets.WECOM_WEBHOOK_URL }}
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+          DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
+          SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+        run: |
+          PYTHONPATH=backend python3 - << 'EOF'
+          import os
+          from app.database import init_db
+          from app.strategies.live_pipeline import scan_tail_live, scan_early_live
+          from app.services.notifier import push_decision_dashboard
+
+          init_db()
+          mode = "${{ github.event.inputs.strategy }}" or ("early" if os.popen("date -u +%H").read().strip() == "01" else "tail")
+          res = scan_early_live(save_snapshot=True, lock_snapshot=True, force_refresh=True) if mode == "early" else scan_tail_live(save_snapshot=True, lock_snapshot=False, force_refresh=True)
+          out = push_decision_dashboard(res)
+          print(out["preview_markdown"])
+          print("Sent channels:", out["sent_channels"])
+          EOF

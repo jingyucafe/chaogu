@@ -49,16 +49,24 @@ def job_morning_brief() -> Dict[str, Any]:
 
 
 def job_early_lock() -> Dict[str, Any]:
-    return scan_early_live(save_snapshot=True, lock_snapshot=True, force_refresh=True)
+    from app.services.notifier import push_decision_dashboard
+
+    res = scan_early_live(save_snapshot=True, lock_snapshot=True, force_refresh=True)
+    push_decision_dashboard(res)
+    return res
 
 
 def job_tail_scan() -> Dict[str, Any]:
-    return scan_tail_live(
+    from app.services.notifier import push_decision_dashboard
+
+    res = scan_tail_live(
         params=_load_admin_tail_params(),
         save_snapshot=True,
         lock_snapshot=False,
         force_refresh=True,
     )
+    push_decision_dashboard(res)
+    return res
 
 
 def job_tail_lock() -> Dict[str, Any]:

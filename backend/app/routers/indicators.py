@@ -97,7 +97,10 @@ def get_stock_diagnosis(code: str, user_id: str = Query("whale_admin")):
 
     sqsm = compute_shiquanshimei(stock["klines"])
     qsw = compute_qushiwang(stock["klines"])
-    review = analyze_review_four_dimensions(stock, params)
+    review = analyze_review_four_dimensions(stock, params, enable_red_flag_check=True)
+    from app.services.ai_debate import run_ai_bull_bear_debate
+
+    ai_debate = run_ai_bull_bear_debate(stock, review)
 
     return {
         "data_source": stock.get("data_source", "demo_snapshot"),
@@ -125,5 +128,8 @@ def get_stock_diagnosis(code: str, user_id: str = Query("whale_admin")):
             "series": qsw["series"][-35:],
             "guide": qsw["guide"],
         },
+        "cyq": review["cyq"],
+        "red_flag": review["red_flag"],
+        "ai_debate": ai_debate,
         "review": review,
     }

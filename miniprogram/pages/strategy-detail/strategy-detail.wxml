@@ -10,6 +10,15 @@
   </view>
 
   <view class="page-pad">
+    <!-- 第0条：大盘情绪择时熔断灯 -->
+    <view class="card regime-card" wx:if="{{detail.market_regime}}" style="border-left: 8rpx solid {{detail.market_regime.color}}">
+      <view class="flex-between">
+        <text style="font-weight:800;font-size:27rpx;color:{{detail.market_regime.color}}">第0条择时：{{detail.market_regime.badge}}</text>
+        <text class="text-muted" style="font-size:22rpx">市场温度 {{detail.market_regime.temperature}} 分</text>
+      </view>
+      <text style="display:block;font-size:22rpx;color:#4B5563;margin-top:8rpx;line-height:1.5">建议仓位：{{detail.market_regime.suggested_position}} · {{detail.market_regime.advice}}</text>
+    </view>
+
     <!-- 日期切换条（完全对应录屏 01:21）-->
     <view class="date-bar card">
       <text class="date-nav {{dateIndex <= 0 ? 'date-disabled' : ''}}" bindtap="prevDate">‹ 上一日</text>
