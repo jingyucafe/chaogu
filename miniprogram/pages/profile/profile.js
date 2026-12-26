@@ -6,11 +6,12 @@ Page({
     unlocked: false,
     watchlist: [],
     dataMode: 'local_engine',
+    syncSummary: '',
     showFeedback: false,
     feedbackText: '',
   },
 
-  onShow() {
+  async onShow() {
     const app = getApp();
     this.setData({
       user: app.globalData.user,
@@ -18,6 +19,34 @@ Page({
       watchlist: app.globalData.watchlist || [],
       dataMode: app.globalData.dataMode || 'local_engine',
     });
+    const st = await api.getSyncStatus();
+    if (st && st.data_source === 'eastmoney_live') {
+      this.setData({
+        dataMode: 'live_api',
+        syncSummary: `🟢 已连实盘行情池（${st.stock_pool_size}只A股）· 定时调度运行中`,
+      });
+    } else if (st && st.data_source === 'demo_snapshot') {
+      this.setData({
+        dataMode: 'live_api',
+        syncSummary: '🟡 已连后端（当前处于演示兜底数据）',
+      });
+    }
+  },
+
+  async triggerLiveSync() {
+    wx.showLoading({ title: '正在拉取实时数据...' });
+    try {
+      const res = await api.syncNow('all');
+      if (res && res.ok) {
+        const tailCnt = res.results && res.results.tail ? res.results.tail.count : 0;
+        this.setData({ syncSummary: `✅ 刚刚同步完成：尾盘精选 ${tailCnt} 只，快讯与研报已更新` });
+        wx.showToast({ title: '实时数据同步成功', icon: 'success' });
+      } else {
+        wx.showToast({ title: '请先启动后端服务', icon: 'none' });
+      }
+    } finally {
+      wx.hideLoading();
+    }
   },
 
   async handleAuth() {

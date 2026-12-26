@@ -1,0 +1,158 @@
+"""鲸鱼智投 - 北京时间交易日自动定时调度器（APScheduler）
+
+交易日（周一至周五，Asia/Shanghai）全自动调度表：
+- 每 3 分钟（08:00-22:00）：刷新 7x24 / 财经 / 公司 / 基金 实时快讯
+- 08:00：自动汇总生成当日「财经早读」
+- 09:25：集合竞价结束，运行并锁定「早盘量化选股」当日成分股
+- 14:30：执行你手写笔记的「尾盘 8 条规则」初选扫描
+- 15:00：收盘锁定「尾盘量化选股」当日最终成分股
+- 15:15：盘后自动核算前一个交易日入选股的真实「次日最高涨幅」「最新涨跌比」「最大涨跌幅」
+- 16:00：基于当日真实盘面生成「首席观点」
+- 17:30：抓取真实龙虎榜与涨停连板天梯，生成「龙虎榜复盘」
+"""
+
+import os
+from typing import Any, Dict, List, Optional
+
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
+
+from app.config import DEFAULT_TAIL_PARAMS, TailStrategyParams
+from app.database import load_strategy_config
+from app.services.content_generator import (
+    generate_daily_chief_insight,
+    generate_daily_lhb_review,
+    generate_daily_morning_brief,
+    refresh_all_news,
+)
+from app.strategies.live_pipeline import (
+    evaluate_previous_day_performance,
+    scan_early_live,
+    scan_short_live,
+    scan_tail_live,
+)
+
+_SCHEDULER: Optional[BackgroundScheduler] = None
+
+
+def _load_admin_tail_params() -> TailStrategyParams:
+    saved = load_strategy_config("whale_admin", "tail")
+    return TailStrategyParams(**saved) if saved else DEFAULT_TAIL_PARAMS
+
+
+def job_refresh_news() -> Dict[str, Any]:
+    return refresh_all_news()
+
+
+def job_morning_brief() -> Dict[str, Any]:
+    return generate_daily_morning_brief()
+
+
+def job_early_lock() -> Dict[str, Any]:
+    return scan_early_live(save_snapshot=True, lock_snapshot=True, force_refresh=True)
+
+
+def job_tail_scan() -> Dict[str, Any]:
+    return scan_tail_live(
+        params=_load_admin_tail_params(),
+        save_snapshot=True,
+        lock_snapshot=False,
+        force_refresh=True,
+    )
+
+
+def job_tail_lock() -> Dict[str, Any]:
+    res = scan_tail_live(
+        params=_load_admin_tail_params(),
+        save_snapshot=True,
+        lock_snapshot=True,
+        force_refresh=True,
+    )
+    scan_short_live(save_snapshot=True, force_refresh=False)
+    return res
+
+
+def job_evaluate_next_day() -> Dict[str, Any]:
+    return evaluate_previous_day_performance()
+
+
+def job_chief_insight() -> Dict[str, Any]:
+    tail = scan_tail_live(params=_load_admin_tail_params(), save_snapshot=False, force_refresh=False)
+    return generate_daily_chief_insight(tail_summary=tail)
+
+
+def job_lhb_review() -> Dict[str, Any]:
+    return generate_daily_lhb_review()
+
+
+def run_manual_sync(scope: str = "all") -> Dict[str, Any]:
+    """手动一键全量或分项实时同步（供小程序下拉/同步按钮或管理员后台调用）"""
+    results: Dict[str, Any] = {}
+    if scope in ("all", "news"):
+        results["news"] = job_refresh_news()
+    if scope in ("all", "strategies"):
+        results["tail"] = {
+            "count": len(job_tail_scan()["stocks"]),
+            "data_source": results.get("news", {}).get("data_source", "auto"),
+        }
+        early_res = scan_early_live(save_snapshot=True, lock_snapshot=False, force_refresh=False)
+        short_res = scan_short_live(save_snapshot=True, force_refresh=False)
+        results["early"] = {"count": len(early_res["stocks"]), "data_source": early_res["data_source"]}
+        results["short"] = {"count": len(short_res["stocks"]), "data_source": short_res["data_source"]}
+        results["tail"]["data_source"] = early_res["data_source"]
+    if scope in ("all", "research"):
+        results["morning"] = generate_daily_morning_brief()["title"]
+        results["chief"] = generate_daily_chief_insight()["title"]
+        results["lhb"] = generate_daily_lhb_review()["title"]
+    if scope == "evaluate":
+        results["evaluated"] = job_evaluate_next_day()
+    return results
+
+
+def start_scheduler() -> Optional[BackgroundScheduler]:
+    global _SCHEDULER
+    if os.environ.get("DISABLE_SCHEDULER", "0") == "1":
+        return None
+    if _SCHEDULER is not None and _SCHEDULER.running:
+        return _SCHEDULER
+
+    scheduler = BackgroundScheduler(timezone="Asia/Shanghai")
+    # 1. 每 3 分钟刷新 7x24 与三频道新闻（每天 08:00-22:59）
+    scheduler.add_job(job_refresh_news, CronTrigger(hour="8-22", minute="*/3", timezone="Asia/Shanghai"), id="refresh_news", replace_existing=True)
+    # 2. 交易日 08:00 财经早读
+    scheduler.add_job(job_morning_brief, CronTrigger(day_of_week="mon-fri", hour=8, minute=0, timezone="Asia/Shanghai"), id="morning_brief", replace_existing=True)
+    # 3. 交易日 09:25 早盘选股锁定
+    scheduler.add_job(job_early_lock, CronTrigger(day_of_week="mon-fri", hour=9, minute=25, timezone="Asia/Shanghai"), id="early_lock", replace_existing=True)
+    # 4. 交易日 14:30 尾盘8条规则初选
+    scheduler.add_job(job_tail_scan, CronTrigger(day_of_week="mon-fri", hour=14, minute=30, timezone="Asia/Shanghai"), id="tail_scan", replace_existing=True)
+    # 5. 交易日 15:00 尾盘成分股锁定
+    scheduler.add_job(job_tail_lock, CronTrigger(day_of_week="mon-fri", hour=15, minute=0, timezone="Asia/Shanghai"), id="tail_lock", replace_existing=True)
+    # 6. 交易日 15:15 核算前一日入选股真实次日最高涨幅
+    scheduler.add_job(job_evaluate_next_day, CronTrigger(day_of_week="mon-fri", hour=15, minute=15, timezone="Asia/Shanghai"), id="evaluate_next_day", replace_existing=True)
+    # 7. 交易日 16:00 首席观点自动生成
+    scheduler.add_job(job_chief_insight, CronTrigger(day_of_week="mon-fri", hour=16, minute=0, timezone="Asia/Shanghai"), id="chief_insight", replace_existing=True)
+    # 8. 交易日 17:30 龙虎榜与连板天梯复盘
+    scheduler.add_job(job_lhb_review, CronTrigger(day_of_week="mon-fri", hour=17, minute=30, timezone="Asia/Shanghai"), id="lhb_review", replace_existing=True)
+
+    scheduler.start()
+    _SCHEDULER = scheduler
+    return scheduler
+
+
+def stop_scheduler() -> None:
+    global _SCHEDULER
+    if _SCHEDULER is not None and _SCHEDULER.running:
+        _SCHEDULER.shutdown(wait=False)
+    _SCHEDULER = None
+
+
+def list_scheduled_jobs() -> List[Dict[str, Any]]:
+    if _SCHEDULER is None or not _SCHEDULER.running:
+        return []
+    return [
+        {
+            "id": j.id,
+            "next_run_time": j.next_run_time.isoformat() if j.next_run_time else None,
+        }
+        for j in _SCHEDULER.get_jobs()
+    ]

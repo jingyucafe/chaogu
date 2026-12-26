@@ -11,9 +11,9 @@ def run_early_strategy(universe: List[Dict[str, Any]]) -> Dict[str, Any]:
     candidates = [
         s
         for s in universe
-        if 1.5 <= s.get("early_gap", 0.0) <= 5.5
-        and s.get("early_vol_ratio", 0.0) >= 2.0
-        and s.get("sector_pct", 0.0) >= 1.5
+        if 1.0 <= s.get("early_gap", 0.0) <= 6.5
+        and s.get("early_vol_ratio", s.get("volume_ratio", 0.0)) >= 1.5
+        and s.get("sector_pct", 0.0) >= 0.0
     ]
 
     stocks: List[Dict[str, Any]] = []

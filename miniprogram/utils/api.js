@@ -38,9 +38,9 @@ async function withFallback(reqFn, fallbackFn) {
 }
 
 module.exports = {
-  getHome() {
+  getHome(refresh = false) {
     return withFallback(
-      () => request('/api/home'),
+      () => request(`/api/home?refresh=${refresh}`),
       () => {
         const app = getApp();
         const tail = mock.runTailStrategyLocal(app && app.globalData ? app.globalData.tailParams : null);
@@ -49,6 +49,7 @@ module.exports = {
         return {
           brand: { name: '鲸鱼智投', slogan: '专业投研 · 聚焦价值 · 策略优良' },
           data_source: 'local_engine',
+          updated_at: '离线演示',
           quant_summary: {
             tail: { title: tail.title, subtitle: tail.subtitle, win_rate: tail.win_rate, max_gain: tail.max_gain, count: tail.stocks.length },
             early: { title: early.title, subtitle: early.subtitle, win_rate: early.win_rate, max_gain: early.max_gain, count: early.stocks.length },
@@ -60,10 +61,29 @@ module.exports = {
     );
   },
 
-  getNews(channel = '7x24') {
+  getNews(channel = '7x24', refresh = false) {
     return withFallback(
-      () => request(`/api/news?channel=${encodeURIComponent(channel)}`),
-      () => ({ channel, items: mock.NEWS_FEED[channel] || mock.NEWS_FEED['7x24'] })
+      () => request(`/api/news?channel=${encodeURIComponent(channel)}&refresh=${refresh}`),
+      () => ({ channel, data_source: 'local_engine', items: mock.NEWS_FEED[channel] || mock.NEWS_FEED['7x24'] })
+    );
+  },
+
+  getSyncStatus() {
+    return withFallback(
+      () => request('/api/sync/status'),
+      () => ({
+        data_source: 'local_engine',
+        stock_pool_size: mock.getUniverse().length,
+        scheduled_jobs: [],
+        recent_runs: [],
+      })
+    );
+  },
+
+  syncNow(scope = 'all') {
+    return withFallback(
+      () => request(`/api/sync/run?scope=${encodeURIComponent(scope)}`, 'POST'),
+      () => ({ ok: false, offline: true, message: '未连接后端，当前运行在本地离线演示模式' })
     );
   },
 

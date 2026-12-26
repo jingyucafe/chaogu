@@ -1,4 +1,4 @@
-"""特色指标诊股（十全十美 / 趋势王）与个股深度诊断接口"""
+"""特色指标诊股（十全十美 / 趋势王）与个股深度诊断接口（全面适配实时全市场行情）"""
 
 from fastapi import APIRouter, HTTPException, Query
 
@@ -11,28 +11,46 @@ from app.strategies.tail_session import analyze_review_four_dimensions
 
 router = APIRouter(prefix="/api", tags=["indicators"])
 
+SQSM_GUIDE = [
+    {"color": "#E83838", "title": "红色关注区", "desc": "均线转强多头、量能温和放大且所处位置合理，代表具备短线关注与低吸条件。"},
+    {"color": "#8B5CF6", "title": "紫色减仓区", "desc": "短线连续拉升后乖离偏大或出现高位放量滞涨，提示逢高分批锁利减仓。"},
+    {"color": "#F59E0B", "title": "黄色离场区", "desc": "股价有效跌破短线支撑均线且趋势走弱，提示果断止损离场控制回撤。"},
+]
+
+QSW_GUIDE = [
+    {"color": "#E83838", "title": "主升擒龙", "desc": "快线强势上穿并远离慢线，股价沿通道上轨加速推进，适合顺势持股与回踩快线跟踪。"},
+    {"color": "#F97316", "title": "多头蓄势", "desc": "处于多头结构但尚未加速，关注放量突破上轨时的主升启动点。"},
+    {"color": "#10B981", "title": "趋势走弱", "desc": "快慢线死叉或跌破通道下轨，控制仓位切忌逆势抄底。"},
+]
+
 
 @router.get("/indicators/{indicator_key}")
 def get_indicator_overview(indicator_key: str):
-    universe = get_stock_universe()["stocks"]
+    u_res = get_stock_universe()
+    universe = u_res["stocks"]
+    is_live = u_res["source"] == "eastmoney_live"
+
     if indicator_key == "shiquanshimei":
-        hot_codes = ["002472", "603009", "002017", "300258", "603307", "001326", "000795", "002245"]
         title = "十全十美"
         slogan = "红色关注 · 紫色减仓 · 黄色离场 · 一目了然"
-        guide = compute_shiquanshimei(universe[0]["klines"])["guide"]
+        guide = SQSM_GUIDE
+        default_codes = ["002472", "603009", "002017", "300258", "603307", "001326", "000795", "002245"]
     elif indicator_key == "qushiwang":
-        hot_codes = ["002086", "002017", "603221", "002101", "002472", "603009", "002439", "002212"]
         title = "趋势王"
         slogan = "主升擒龙 · 趋势为王"
-        guide = compute_qushiwang(universe[0]["klines"])["guide"]
+        guide = QSW_GUIDE
+        default_codes = ["002086", "002017", "603221", "002101", "002472", "603009", "002439", "002212"]
     else:
         raise HTTPException(status_code=404, detail="未知指标")
 
-    stock_map = {s["code"]: s for s in universe}
     hot_stocks = []
-    for c in hot_codes:
-        s = stock_map.get(c)
-        if s:
+    if is_live:
+        # 实盘模式下「大家都在看」动态展示当日成交最活跃/趋势最强热股
+        ranked = sorted(
+            [s for s in universe if s.get("amount", 0) >= 3.0],
+            key=lambda x: (-x["pct"], -x["amount"]) if indicator_key == "qushiwang" else (-x["amount"], -x["pct"]),
+        )[:8]
+        for s in ranked:
             hot_stocks.append(
                 {
                     "code": s["code"],
@@ -42,11 +60,26 @@ def get_indicator_overview(indicator_key: str):
                     "hot": s["pct"] >= 4.0,
                 }
             )
+    else:
+        stock_map = {s["code"]: s for s in universe}
+        for c in default_codes:
+            s = stock_map.get(c)
+            if s:
+                hot_stocks.append(
+                    {
+                        "code": s["code"],
+                        "name": s["name"],
+                        "pct": s["pct"],
+                        "sector": s["sector"],
+                        "hot": s["pct"] >= 4.0,
+                    }
+                )
 
     return {
         "key": indicator_key,
         "title": title,
         "slogan": slogan,
+        "data_source": u_res["source"],
         "guide": guide,
         "hot_stocks": hot_stocks,
     }
@@ -54,7 +87,7 @@ def get_indicator_overview(indicator_key: str):
 
 @router.get("/stocks/{code}/diagnosis")
 def get_stock_diagnosis(code: str, user_id: str = Query("whale_admin")):
-    """个股深度诊断：返回60日K线 + 十全十美信号序列 + 趋势王通道序列 + 复选4维体检 + 筹码止损位"""
+    """个股深度诊断：返回真实60日K线 + 十全十美信号序列 + 趋势王通道序列 + 复选4维体检 + 筹码止损位"""
     stock = get_stock_by_code(code)
     if not stock:
         raise HTTPException(status_code=404, detail="未找到该股票")
@@ -67,6 +100,7 @@ def get_stock_diagnosis(code: str, user_id: str = Query("whale_admin")):
     review = analyze_review_four_dimensions(stock, params)
 
     return {
+        "data_source": stock.get("data_source", "demo_snapshot"),
         "stock": {
             "code": stock["code"],
             "name": stock["name"],

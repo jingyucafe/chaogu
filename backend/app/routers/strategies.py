@@ -1,32 +1,78 @@
-"""量化选股策略广场、按交易日查询选股池、策略参数实验室（支持实时调参重跑与保存）"""
+"""量化选股策略广场、按交易日查询真实历史选股快照、策略参数实验室"""
 
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
 from app.config import DEFAULT_TAIL_PARAMS, TailStrategyParams
-from app.data.provider import get_stock_universe
-from app.database import load_strategy_config, save_strategy_config
-from app.strategies.early_session import run_early_strategy
-from app.strategies.short_momentum import run_short_momentum_strategy
-from app.strategies.tail_session import run_tail_strategy
+from app.data.live_fetcher import shanghai_now
+from app.database import get_daily_pick, list_pick_dates, load_strategy_config, save_strategy_config
+from app.strategies.live_pipeline import scan_early_live, scan_short_live, scan_tail_live
 
 router = APIRouter(prefix="/api/strategies", tags=["strategies"])
 
-AVAILABLE_DATES = ["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25"]
+DEMO_DATES = ["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25"]
+
+STRATEGY_META = {
+    "tail": {
+        "title": "尾盘量化选股",
+        "subtitle": "尾盘进，早盘出",
+        "window_notice": "可用时间：交易日 14:30 之后可查看当日股票；成分股固定时间：15:00。",
+        "yesterday_top": [
+            {"rank": 1, "code": "000795", "name": "英洛华", "interval_gain": 9.98},
+            {"rank": 2, "code": "300258", "name": "精锻科技", "interval_gain": 4.95},
+            {"rank": 3, "code": "002245", "name": "蔚蓝锂芯", "interval_gain": 3.70},
+        ],
+        "history_showcase": [
+            {"rank": 1, "masked_code": "301XXX", "selected_date": "11-23", "next_day_high": 11.43},
+            {"rank": 2, "masked_code": "600XXX", "selected_date": "12-10", "next_day_high": 10.05},
+            {"rank": 3, "masked_code": "603XXX", "selected_date": "11-13", "next_day_high": 10.02},
+        ],
+    },
+    "early": {
+        "title": "早盘量化选股",
+        "subtitle": "盘前选股，快人一步",
+        "window_notice": "可用时间：交易日 09:25 之后可查看当日股票；成分股固定时间：09:25。",
+        "yesterday_top": [
+            {"rank": 1, "code": "002212", "name": "天融信", "interval_gain": 10.02},
+            {"rank": 2, "code": "002439", "name": "启明星辰", "interval_gain": 8.45},
+            {"rank": 3, "code": "603009", "name": "北特科技", "interval_gain": 7.86},
+        ],
+        "history_showcase": [
+            {"rank": 1, "masked_code": "300XXX", "selected_date": "12-02", "next_day_high": 25.51},
+            {"rank": 2, "masked_code": "002XXX", "selected_date": "12-21", "next_day_high": 23.57},
+            {"rank": 3, "masked_code": "002XXX", "selected_date": "11-27", "next_day_high": 22.24},
+        ],
+    },
+    "short": {
+        "title": "短线强势股",
+        "subtitle": "短线优选 · 快进快出 · 小资金最爱",
+        "window_notice": "盘中实时跟踪强势资金与主线龙头，高波动策略请严格遵守止损纪律。",
+        "yesterday_top": [
+            {"rank": 1, "code": "002212", "name": "天融信", "interval_gain": 10.02},
+            {"rank": 2, "code": "002439", "name": "启明星辰", "interval_gain": 8.45},
+            {"rank": 3, "code": "002104", "name": "恒宝股份", "interval_gain": 7.50},
+        ],
+        "history_showcase": [
+            {"rank": 1, "masked_code": "002XXX", "selected_date": "12-18", "next_day_high": 16.42},
+            {"rank": 2, "masked_code": "300XXX", "selected_date": "12-12", "next_day_high": 14.18},
+            {"rank": 3, "masked_code": "603XXX", "selected_date": "12-05", "next_day_high": 11.86},
+        ],
+    },
+}
 
 
 @router.get("")
 def list_strategies(user_id: str = Query("whale_admin")):
-    universe = get_stock_universe()["stocks"]
     saved = load_strategy_config(user_id, "tail")
     tail_params = TailStrategyParams(**saved) if saved else DEFAULT_TAIL_PARAMS
 
-    tail = run_tail_strategy(universe, tail_params)
-    early = run_early_strategy(universe)
-    short = run_short_momentum_strategy(universe)
+    tail = scan_tail_live(params=tail_params, save_snapshot=False)
+    early = scan_early_live(save_snapshot=False)
+    short = scan_short_live(save_snapshot=False)
 
     return {
+        "data_source": tail.get("data_source", "demo_snapshot"),
         "strategies": [
             {
                 "key": "tail",
@@ -52,46 +98,60 @@ def list_strategies(user_id: str = Query("whale_admin")):
                 "max_gain": short["max_gain"],
                 "stock_count": len(short["stocks"]),
             },
-        ]
+        ],
     }
 
 
 @router.get("/{strategy_key}")
 def get_strategy_detail(
     strategy_key: str,
-    trade_date: str = Query("2026-12-25"),
+    trade_date: Optional[str] = Query(None),
     user_id: str = Query("whale_admin"),
     sort_by: Optional[str] = Query("score", description="score/price/pct/amount/next_day_high"),
     sort_order: str = Query("desc", description="asc/desc"),
+    refresh: bool = Query(False),
 ):
-    universe = get_stock_universe()["stocks"]
-    if strategy_key == "tail":
-        saved = load_strategy_config(user_id, "tail")
-        params = TailStrategyParams(**saved) if saved else DEFAULT_TAIL_PARAMS
-        result = run_tail_strategy(universe, params)
-    elif strategy_key == "early":
-        result = run_early_strategy(universe)
-    elif strategy_key == "short":
-        result = run_short_momentum_strategy(universe)
-    else:
+    if strategy_key not in STRATEGY_META:
         raise HTTPException(status_code=404, detail="未找到该策略")
 
-    # 按日期提供轻微历史回看模拟偏移（真实实盘时从历史快照表读取）
-    if trade_date not in AVAILABLE_DATES:
-        trade_date = AVAILABLE_DATES[-1]
-    date_idx = AVAILABLE_DATES.index(trade_date)
-    if date_idx < len(AVAILABLE_DATES) - 1:
-        shift = (len(AVAILABLE_DATES) - 1 - date_idx) * 0.35
-        for item in result["stocks"]:
-            item["next_day_high"] = round(item["next_day_high"] + shift, 2)
+    today = shanghai_now().strftime("%Y-%m-%d")
+    db_dates = list_pick_dates(strategy_key)
+    available_dates = sorted(set(db_dates + [today])) if db_dates else sorted(set(DEMO_DATES + [today]))
+    target_date = trade_date or available_dates[-1]
+
+    # 优先读取数据库中保存的真实历史日期快照
+    snapshot = None if (refresh and target_date == today) else get_daily_pick(target_date, strategy_key)
+    if snapshot:
+        meta = STRATEGY_META[strategy_key]
+        result = {
+            **meta,
+            "strategy_key": strategy_key,
+            "data_source": snapshot["data_source"],
+            "win_rate": snapshot["win_rate"],
+            "max_gain": snapshot["max_gain"],
+            "funnel": snapshot["funnel"],
+            "stocks": snapshot["stocks"],
+            "intercepted": snapshot["intercepted"],
+            "is_locked": snapshot["is_locked"],
+            "updated_at": snapshot["updated_at"],
+        }
+    else:
+        if strategy_key == "tail":
+            saved = load_strategy_config(user_id, "tail")
+            params = TailStrategyParams(**saved) if saved else DEFAULT_TAIL_PARAMS
+            result = scan_tail_live(params=params, save_snapshot=False, force_refresh=refresh)
+        elif strategy_key == "early":
+            result = scan_early_live(save_snapshot=False, force_refresh=refresh)
+        else:
+            result = scan_short_live(save_snapshot=False, force_refresh=refresh)
 
     valid_sort = {"score", "price", "pct", "amount", "next_day_high"}
     key = sort_by if sort_by in valid_sort else "score"
     reverse = sort_order != "asc"
     result["stocks"].sort(key=lambda x: x.get(key, 0), reverse=reverse)
 
-    result["trade_date"] = trade_date
-    result["available_dates"] = AVAILABLE_DATES
+    result["trade_date"] = target_date
+    result["available_dates"] = available_dates
     return result
 
 
@@ -101,9 +161,8 @@ def simulate_tail_strategy(
     user_id: str = Query("whale_admin"),
     save: bool = Query(False, description="是否保存为当前用户的默认尾盘策略参数"),
 ):
-    """策略参数实验室：在线调整 8 条规则参数并立即重新运行漏斗筛选"""
-    universe = get_stock_universe()["stocks"]
-    result = run_tail_strategy(universe, params)
+    """策略参数实验室：在线调整 8 条规则参数并立即在全市场实时股池重跑漏斗筛选"""
+    result = scan_tail_live(params=params, save_snapshot=save, lock_snapshot=False)
     if save:
         save_strategy_config(user_id, "tail", params.model_dump())
     result["saved"] = save

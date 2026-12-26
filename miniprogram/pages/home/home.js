@@ -2,6 +2,7 @@ const api = require('../../utils/api');
 
 Page({
   data: {
+    dataSource: 'local_engine',
     tail: { win_rate: 83.33, max_gain: 3.23 },
     early: { win_rate: 100.0, max_gain: 5.42 },
     newsChannels: ['7x24', '财经', '公司', '基金'],
@@ -10,27 +11,31 @@ Page({
   },
 
   onShow() {
-    this.loadHome();
+    this.loadHome(false);
   },
 
   onPullDownRefresh() {
-    this.loadHome().finally(() => wx.stopPullDownRefresh());
+    this.loadHome(true).finally(() => wx.stopPullDownRefresh());
   },
 
-  async loadHome() {
+  async loadHome(forceRefresh = false) {
     try {
-      const res = await api.getHome();
+      const res = await api.getHome(forceRefresh);
       const tail = (res.quant_summary && res.quant_summary.tail) || this.data.tail;
       const early = (res.quant_summary && res.quant_summary.early) || this.data.early;
-      this.setData({ tail, early });
-      this.loadNews(this.data.activeChannel);
+      this.setData({
+        tail,
+        early,
+        dataSource: res.data_source || 'local_engine',
+      });
+      this.loadNews(this.data.activeChannel, forceRefresh);
     } catch (e) {
       // 忽略异常
     }
   },
 
-  async loadNews(channel) {
-    const res = await api.getNews(channel);
+  async loadNews(channel, forceRefresh = false) {
+    const res = await api.getNews(channel, forceRefresh);
     this.setData({ newsList: res.items || [] });
   },
 

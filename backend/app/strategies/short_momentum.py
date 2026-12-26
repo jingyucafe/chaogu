@@ -11,7 +11,7 @@ def run_short_momentum_strategy(universe: List[Dict[str, Any]]) -> Dict[str, Any
     candidates = [
         s
         for s in universe
-        if s["pct"] >= 4.0 and s["volume_ratio"] >= 1.7 and s["sector_pct"] >= 2.0
+        if s["pct"] >= 4.0 and s["volume_ratio"] >= 1.4 and s.get("sector_pct", 0.0) >= -1.0
     ]
 
     stocks: List[Dict[str, Any]] = []

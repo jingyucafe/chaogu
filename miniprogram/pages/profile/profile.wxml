@@ -55,6 +55,18 @@
       <text class="menu-arrow">›</text>
     </view>
 
+    <!-- 实时数据一键同步 -->
+    <view class="card menu-card" bindtap="triggerLiveSync">
+      <view class="menu-left">
+        <text class="menu-icon">📡</text>
+        <view>
+          <text class="menu-title">立即同步实时行情与快讯</text>
+          <text class="menu-sub">{{syncSummary || '点击触发后端拉取最新A股、7x24电报与龙虎榜'}}</text>
+        </view>
+      </view>
+      <text class="menu-arrow">⟳</text>
+    </view>
+
     <!-- 标准功能菜单（完全对应录屏） -->
     <view class="card menu-card" bindtap="openFeedback">
       <view class="menu-left">

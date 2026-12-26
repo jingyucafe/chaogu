@@ -1,117 +1,227 @@
-"""鲸鱼智投 - 统一行情数据适配器
-
-优先使用开源免费 A 股数据源（AKShare，可选安装）；
-当未安装 akshare、处于非交易时段或网络受限时，无缝回退到高保真内置演示数据集，
-确保小程序与策略引擎 24/7 稳定可用。
-"""
+"""鲸鱼智投 - 统一行情数据适配器（实时抓取 + SQLite 缓存 + 自动无感降级演示数据）"""
 
 import os
 import time
 from typing import Any, Dict, List, Optional
 
+from app.data import live_fetcher
 from app.data.seed_data import NEWS_FEED, RESEARCH_COLUMNS, build_seed_universe
+from app.database import (
+    get_db_research_article,
+    list_db_research_articles,
+    load_news_cache,
+    save_news_cache,
+)
 
-_CACHE: Dict[str, Any] = {"universe": None, "fetched_at": 0.0, "source": "demo"}
-_CACHE_TTL_SEC = 180
+# 默认开启实时模式（环境变量 DISABLE_LIVE_FETCH=1 可强制纯离线演示）
+LIVE_ENABLED = os.environ.get("DISABLE_LIVE_FETCH", "0") != "1"
 
-
-def _try_fetch_akshare_snapshot() -> Optional[List[Dict[str, Any]]]:
-    """可选：当环境安装 akshare 且开启 ENABLE_LIVE_AKSHARE=1 时抓取真实A股实时快照"""
-    if os.environ.get("ENABLE_LIVE_AKSHARE", "0") != "1":
-        return None
-    try:
-        import akshare as ak  # type: ignore
-
-        df = ak.stock_zh_a_spot_em()
-        if df is None or df.empty:
-            return None
-
-        # 仅保留核心字段并做轻量转换（真实实盘时可结合日线缓存补全 K 线）
-        # 为了响应速度，筛选涨幅 -5%~11% 且成交额 > 5000万的活跃股前 120 只
-        df = df[df["成交额"].fillna(0) > 5e7].head(120)
-        seed_map = {s["code"]: s for s in build_seed_universe()}
-        results: List[Dict[str, Any]] = []
-        for _, row in df.iterrows():
-            code = str(row.get("代码", "")).zfill(6)
-            name = str(row.get("名称", ""))
-            if "ST" in name or code.startswith(("4", "8")):
-                continue
-            price = float(row.get("最新价") or 0)
-            pct = float(row.get("涨跌幅") or 0)
-            if price <= 0:
-                continue
-            vol_ratio = float(row.get("量比") or 1.0)
-            turnover = float(row.get("换手率") or 0.0)
-            market_cap = round(float(row.get("流通市值") or 0) / 1e8, 2)
-            amount = round(float(row.get("成交额") or 0) / 1e8, 2)
-            # 若已有对应演示 K 线则复用并校准，否则动态生成基础序列
-            base = seed_map.get(code)
-            if base:
-                item = dict(base)
-                item.update(
-                    {
-                        "name": name,
-                        "price": price,
-                        "pct": pct,
-                        "volume_ratio": vol_ratio,
-                        "turnover": turnover,
-                        "market_cap": market_cap,
-                        "amount": amount,
-                    }
-                )
-                results.append(item)
-        return results if len(results) >= 6 else None
-    except Exception:
-        return None
+_SPOT_CACHE: Dict[str, Any] = {"stocks": None, "sectors": {}, "fetched_at": 0.0, "source": "demo_snapshot"}
+_KLINE_CACHE: Dict[str, Dict[str, Any]] = {}
+_SPOT_TTL_SEC = 120
+_KLINE_TTL_SEC = 300
 
 
-def get_stock_universe(force_refresh: bool = False) -> Dict[str, Any]:
+def get_live_spot_and_sectors(force_refresh: bool = False) -> Dict[str, Any]:
+    """获取全市场实时快照与行业板块排行；网络受限时自动回退内置演示股池"""
     now = time.time()
     if (
         not force_refresh
-        and _CACHE["universe"] is not None
-        and (now - _CACHE["fetched_at"]) < _CACHE_TTL_SEC
+        and _SPOT_CACHE["stocks"] is not None
+        and (now - _SPOT_CACHE["fetched_at"]) < _SPOT_TTL_SEC
     ):
-        return {"stocks": _CACHE["universe"], "source": _CACHE["source"]}
+        return {
+            "stocks": _SPOT_CACHE["stocks"],
+            "sectors": _SPOT_CACHE["sectors"],
+            "source": _SPOT_CACHE["source"],
+            "fetched_at": _SPOT_CACHE["fetched_at"],
+        }
 
-    live = _try_fetch_akshare_snapshot()
-    if live:
-        _CACHE["universe"] = live
-        _CACHE["source"] = "akshare_live"
-    else:
-        _CACHE["universe"] = build_seed_universe()
-        _CACHE["source"] = "demo_snapshot"
-    _CACHE["fetched_at"] = now
-    return {"stocks": _CACHE["universe"], "source": _CACHE["source"]}
+    if LIVE_ENABLED:
+        try:
+            spot = live_fetcher.fetch_a_share_spot()
+            if len(spot) >= 100:
+                try:
+                    sectors = live_fetcher.fetch_sector_rankings()
+                except Exception:
+                    sectors = {}
+
+                # 按板块统计当日涨停家数（>=9.8% 或 创业板/科创板 >=19.8%）
+                limit_up_by_sector: Dict[str, int] = {}
+                for s in spot:
+                    is_20 = s["code"].startswith(("300", "301", "688"))
+                    if s["pct"] >= (19.6 if is_20 else 9.7):
+                        sec = s["sector"]
+                        limit_up_by_sector[sec] = limit_up_by_sector.get(sec, 0) + 1
+
+                # 计算板块基准涨跌幅（当新浪行情未带个股细分板块时，采用当日领涨行业前5均值作为市场共振基准）
+                top_sector_avg = 0.0
+                if sectors:
+                    top5 = sorted(sectors.values(), key=lambda x: -x["pct"])[:5]
+                    top_sector_avg = round(sum(x["pct"] for x in top5) / max(len(top5), 1), 2)
+
+                for s in spot:
+                    sec_info = sectors.get(s["sector"])
+                    s["sector_pct"] = sec_info["pct"] if sec_info else top_sector_avg
+                    s["sector_limit_up"] = limit_up_by_sector.get(s["sector"], 0)
+
+                _SPOT_CACHE.update(
+                    {
+                        "stocks": spot,
+                        "sectors": sectors,
+                        "fetched_at": now,
+                        "source": "eastmoney_live",
+                    }
+                )
+                return {
+                    "stocks": spot,
+                    "sectors": sectors,
+                    "source": "eastmoney_live",
+                    "fetched_at": now,
+                }
+        except Exception:
+            pass
+
+    # 降级：高保真演示股池
+    seed = build_seed_universe()
+    _SPOT_CACHE.update({"stocks": seed, "sectors": {}, "fetched_at": now, "source": "demo_snapshot"})
+    return {"stocks": seed, "sectors": {}, "source": "demo_snapshot", "fetched_at": now}
 
 
-def get_stock_by_code(code: str) -> Optional[Dict[str, Any]]:
-    universe = get_stock_universe()["stocks"]
-    for s in universe:
-        if s["code"] == code:
+def get_stock_universe(force_refresh: bool = False) -> Dict[str, Any]:
+    res = get_live_spot_and_sectors(force_refresh=force_refresh)
+    return {"stocks": res["stocks"], "source": res["source"], "sectors": res["sectors"]}
+
+
+def get_stock_with_kline_and_intraday(code: str, spot_hint: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    """获取单只股票完整数据（行情 + 真实60日K线 + 真实分时曲线 + 精确量比），带短期缓存"""
+    c = str(code).strip().zfill(6)
+    now = time.time()
+    cached = _KLINE_CACHE.get(c)
+    if cached and (now - cached["fetched_at"]) < _KLINE_TTL_SEC:
+        return cached["stock"]
+
+    base = dict(spot_hint) if spot_hint else None
+    if base is None:
+        universe_res = get_live_spot_and_sectors()
+        for s in universe_res["stocks"]:
+            if s["code"] == c:
+                base = dict(s)
+                break
+
+    if LIVE_ENABLED:
+        try:
+            klines = live_fetcher.fetch_stock_kline(c, limit=65)
+            if len(klines) >= 22:
+                intraday = live_fetcher.fetch_stock_intraday(c)
+                rq = intraday.get("real_quote") or {}
+                if base is None:
+                    last_k = klines[-1]
+                    base = {
+                        "code": c,
+                        "name": rq.get("name") or c,
+                        "pinyin": "",
+                        "sector": "A股",
+                        "sector_pct": 1.2,
+                        "sector_limit_up": 1,
+                        "price": rq.get("price") or last_k["close"],
+                        "pct": rq.get("pct") if rq.get("pct") is not None else last_k["pct"],
+                        "volume_ratio": intraday.get("real_vol_ratio") or 1.2,
+                        "turnover": rq.get("turnover") or 5.0,
+                        "market_cap": rq.get("market_cap") or 100.0,
+                        "amount": last_k["amount"],
+                        "next_day_high": 0.0,
+                    }
+                else:
+                    if intraday.get("real_vol_ratio", 0) > 0:
+                        base["volume_ratio"] = intraday["real_vol_ratio"]
+                    if rq.get("name"):
+                        base["name"] = rq["name"]
+                base["klines"] = klines
+                base["intraday"] = intraday
+                base["data_source"] = "eastmoney_live"
+                _KLINE_CACHE[c] = {"stock": base, "fetched_at": now}
+                return base
+        except Exception:
+            pass
+
+    # 若实时拉取失败，尝试演示池
+    if base and "klines" in base:
+        base["data_source"] = "demo_snapshot"
+        return base
+    for s in build_seed_universe():
+        if s["code"] == c:
+            s["data_source"] = "demo_snapshot"
             return s
     return None
 
 
+def get_stock_by_code(code: str) -> Optional[Dict[str, Any]]:
+    return get_stock_with_kline_and_intraday(code)
+
+
 def search_stocks(query: str) -> List[Dict[str, Any]]:
     q = query.strip().upper()
-    universe = get_stock_universe()["stocks"]
+    stocks = get_live_spot_and_sectors()["stocks"]
     if not q:
-        return universe[:8]
+        return stocks[:12]
     matched = [
         s
-        for s in universe
+        for s in stocks
         if q in s["code"].upper()
         or q in s["name"].upper()
         or q in s.get("pinyin", "").upper()
         or q in s.get("sector", "").upper()
     ]
-    return matched
+    return matched[:20]
 
 
-def get_news(channel: str = "7x24") -> List[Dict[str, Any]]:
-    return NEWS_FEED.get(channel, NEWS_FEED["7x24"])
+def refresh_news_channel(channel: str = "7x24") -> Dict[str, Any]:
+    """主动拉取实时快讯并写入 SQLite 缓存"""
+    if LIVE_ENABLED:
+        try:
+            items = live_fetcher.fetch_live_news(channel)
+            if items:
+                save_news_cache(channel, items, "eastmoney_live")
+                return {"channel": channel, "items": items, "data_source": "eastmoney_live"}
+        except Exception:
+            pass
+
+    fallback = NEWS_FEED.get(channel, NEWS_FEED["7x24"])
+    save_news_cache(channel, fallback, "demo_snapshot")
+    return {"channel": channel, "items": fallback, "data_source": "demo_snapshot"}
+
+
+def get_news(channel: str = "7x24", force_refresh: bool = False) -> Dict[str, Any]:
+    """获取快讯（优先读 3 分钟内 SQLite 缓存，否则实时抓取，失败兜底演示数据）"""
+    if not force_refresh:
+        cached = load_news_cache(channel)
+        if cached and cached["items"]:
+            return cached
+    return refresh_news_channel(channel)
 
 
 def get_research_column(column_key: str) -> Optional[Dict[str, Any]]:
-    return RESEARCH_COLUMNS.get(column_key)
+    """合并 SQLite 中每日实时生成/发布的投研文章与内置归档文章"""
+    base = RESEARCH_COLUMNS.get(column_key)
+    if not base:
+        return None
+    db_articles = list_db_research_articles(column_key)
+    seen_ids = {a["id"] for a in db_articles}
+    merged = list(db_articles) + [a for a in base["articles"] if a["id"] not in seen_ids]
+    out = dict(base)
+    out["articles"] = merged
+    return out
+
+
+def get_research_article_by_id(column_key: str, article_id: str) -> Optional[Dict[str, Any]]:
+    db_art = get_db_research_article(article_id)
+    if db_art:
+        return db_art
+    col = RESEARCH_COLUMNS.get(column_key)
+    if not col:
+        return None
+    for a in col["articles"]:
+        if a["id"] == article_id:
+            return a
+    return None
