@@ -516,3 +516,108 @@ def fetch_lhb_and_ladder(trade_date_compact: Optional[str] = None) -> Dict[str, 
         "top_funds": top_funds,
         "ladder": ladder,
     }
+
+
+def fetch_global_markets() -> List[Dict[str, Any]]:
+    """抓取隔夜美股三大指数与港股恒生指数真实收盘点位与涨跌幅（腾讯财经）"""
+    url = "https://qt.gtimg.cn/q=usDJI,usINX,usIXIC,hkHSI"
+    with _client(timeout=8.0, referer="https://gu.qq.com/") as client:
+        resp = client.get(url)
+        resp.raise_for_status()
+        text = resp.text
+
+    items: List[Dict[str, Any]] = []
+    for line in text.strip().splitlines():
+        m = re.search(r'="([^"]+)"', line)
+        if not m:
+            continue
+        parts = m.group(1).split("~")
+        if len(parts) < 34:
+            continue
+        name = parts[1]
+        close_p = _safe_float(parts[3])
+        chg = _safe_float(parts[31])
+        pct = _safe_float(parts[32])
+        if close_p > 0:
+            items.append(
+                {
+                    "name": name,
+                    "close": round(close_p, 2),
+                    "change": round(chg, 2),
+                    "pct": round(pct, 2),
+                }
+            )
+    return items
+
+
+def fetch_ipo_and_cbond_calendar(trade_date: Optional[str] = None) -> Dict[str, Any]:
+    """抓取真实当日新股申购、新可转债申购、当日上市新股及近期预告（东方财富数据中心）"""
+    today = trade_date or shanghai_now().strftime("%Y-%m-%d")
+    new_stocks: List[str] = []
+    listing_stocks: List[str] = []
+    upcoming_stocks: List[str] = []
+    new_bonds: List[str] = []
+    listing_bonds: List[str] = []
+    upcoming_bonds: List[str] = []
+
+    with _client(timeout=8.0, referer="https://data.eastmoney.com/") as client:
+        # 1. 新股申购与上市
+        try:
+            r = client.get(
+                "https://datacenter-web.eastmoney.com/api/data/v1/get",
+                params={
+                    "sortColumns": "APPLY_DATE,SECURITY_CODE",
+                    "sortTypes": "-1,-1",
+                    "pageSize": 15,
+                    "pageNumber": 1,
+                    "reportName": "RPTA_APP_IPOAPPLY",
+                    "columns": "SECURITY_CODE,SECURITY_NAME,APPLY_DATE,LISTING_DATE,ISSUE_PRICE",
+                },
+            )
+            for row in (r.json().get("result") or {}).get("data") or []:
+                name = str(row.get("SECURITY_NAME") or "").strip()
+                code = str(row.get("SECURITY_CODE") or "").strip()
+                apply_d = str(row.get("APPLY_DATE") or "")[:10]
+                list_d = str(row.get("LISTING_DATE") or "")[:10]
+                label = f"{name}({code})" if code else name
+                if apply_d == today:
+                    new_stocks.append(label)
+                elif apply_d > today and len(upcoming_stocks) < 3:
+                    upcoming_stocks.append(f"{name}({apply_d[5:]})")
+                if list_d == today:
+                    listing_stocks.append(label)
+        except Exception:
+            pass
+
+        # 2. 可转债申购与上市
+        try:
+            r = client.get(
+                "https://datacenter-web.eastmoney.com/api/data/v1/get",
+                params={
+                    "sortColumns": "PUBLIC_START_DATE",
+                    "sortTypes": "-1",
+                    "pageSize": 15,
+                    "pageNumber": 1,
+                    "reportName": "RPT_BOND_CB_LIST",
+                    "columns": "SECURITY_CODE,SECURITY_NAME_ABBR,PUBLIC_START_DATE,LISTING_DATE",
+                },
+            )
+            for row in (r.json().get("result") or {}).get("data") or []:
+                name = str(row.get("SECURITY_NAME_ABBR") or "").strip()
+                apply_d = str(row.get("PUBLIC_START_DATE") or "")[:10]
+                list_d = str(row.get("LISTING_DATE") or "")[:10]
+                if apply_d == today:
+                    new_bonds.append(name)
+                elif apply_d > today and len(upcoming_bonds) < 3:
+                    upcoming_bonds.append(f"{name}({apply_d[5:]})")
+                if list_d == today:
+                    listing_bonds.append(name)
+        except Exception:
+            pass
+
+    return {
+        "new_stocks": "、".join(new_stocks) if new_stocks else ("无" + (f"（近期预告：{'、'.join(upcoming_stocks)}）" if upcoming_stocks else "")),
+        "new_bonds": "、".join(new_bonds) if new_bonds else ("无" + (f"（近期预告：{'、'.join(upcoming_bonds)}）" if upcoming_bonds else "")),
+        "listing_stocks": "、".join(listing_stocks) if listing_stocks else "无",
+        "listing_bonds": "、".join(listing_bonds) if listing_bonds else "无",
+    }
