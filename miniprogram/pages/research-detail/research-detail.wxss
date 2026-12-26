@@ -162,10 +162,114 @@
 
 .fund-reason {
   display: block;
-  font-size: 24rpx;
-  color: #4B5563;
+  font-size: 23rpx;
+  color: #6B7280;
+  margin-top: 8rpx;
+  line-height: 1.55;
+}
+
+.hard-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin: 12rpx 0 22rpx;
+}
+
+.hard-box {
+  width: 48%;
+  box-sizing: border-box;
+  background: #F8FAFC;
+  border: 1rpx solid #E2E8F0;
+  border-radius: 16rpx;
+  padding: 18rpx 14rpx;
+  text-align: center;
+}
+
+.hard-val {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 800;
+}
+
+.hard-lbl {
+  display: block;
+  font-size: 21rpx;
+  color: #64748B;
+  margin-top: 6rpx;
+}
+
+.map-card {
+  background: #F8FAFC;
+  border: 1rpx solid #E2E8F0;
+  border-radius: 16rpx;
+  padding: 18rpx 20rpx;
+  margin-bottom: 14rpx;
+}
+
+.map-sec {
+  font-size: 26rpx;
+  font-weight: 800;
+  color: #1F2430;
+}
+
+.map-pos {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+}
+
+.map-cat {
+  display: block;
+  font-size: 23rpx;
+  color: #374151;
   margin-top: 10rpx;
-  line-height: 1.6;
+  line-height: 1.5;
+}
+
+.map-chain {
+  display: block;
+  font-size: 22rpx;
+  color: #6B7280;
+  margin-top: 6rpx;
+}
+
+.seat-verdict-row {
+  margin-top: 10rpx;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.seat-badge {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+}
+
+.seat-sum {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #374151;
+  line-height: 1.5;
+}
+
+.buy-seat-list {
+  margin-top: 8rpx;
+  background: #FFFFFF;
+  border-radius: 10rpx;
+  padding: 10rpx 14rpx;
+}
+
+.buy-seat-item {
+  display: block;
+  font-size: 21rpx;
+  color: #475569;
+  line-height: 1.55;
 }
 
 .ladder-table {

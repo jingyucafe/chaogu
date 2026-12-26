@@ -19,29 +19,50 @@
       <view class="div-line"></view>
     </view>
 
+    <!-- 首席观点：硬核盘面量化仪表盘（大小盘剪刀差 + 真实封板/炸板率） -->
+    <view class="hard-grid" wx:if="{{article.hard_metrics && article.hard_metrics.length > 0}}">
+      <view class="hard-box" wx:for="{{article.hard_metrics}}" wx:key="label">
+        <text class="hard-val" style="color:{{item.color}}">{{item.value}}</text>
+        <text class="hard-lbl">{{item.label}}</text>
+      </view>
+    </view>
+
+    <!-- 财经早读：热点新闻 → A股细分板块与高低位映射表 -->
+    <block wx:if="{{article.news_sector_map && article.news_sector_map.length > 0}}">
+      <view class="sec-center-title">🗺 热点新闻 → A股板块映射与高低位预警</view>
+      <view class="map-card" wx:for="{{article.news_sector_map}}" wx:key="sector">
+        <view class="flex-between">
+          <text class="map-sec">{{item.sector}}</text>
+          <text class="map-pos" style="background:{{item.position_color}}">{{item.position_tag}}</text>
+        </view>
+        <text class="map-cat">催化：{{item.catalyst}}</text>
+        <text class="map-chain">细分链条：{{item.chain}} · {{item.watch_hint}}</text>
+      </view>
+    </block>
+
     <!-- 龙虎榜复盘：一、市场情绪 -->
     <block wx:if="{{article.market_sentiment}}">
-      <view class="sec-center-title">一、市场情绪全景</view>
+      <view class="sec-center-title">一、市场情绪与真实封板率</view>
       <view class="sent-grid">
         <view class="sent-box">
           <text class="sent-val text-up">{{article.market_sentiment.turnover}}</text>
           <text class="sent-lbl">两市成交额</text>
         </view>
         <view class="sent-box">
-          <text class="sent-val">{{article.market_sentiment.up_down_ratio}}</text>
-          <text class="sent-lbl">涨跌家数比</text>
+          <text class="sent-val">{{article.market_sentiment.seal_rate || article.market_sentiment.up_down_ratio}}</text>
+          <text class="sent-lbl">{{article.market_sentiment.seal_rate ? '真实封板率' : '涨跌家数比'}}</text>
         </view>
         <view class="sent-box">
           <text class="sent-val text-up">{{article.market_sentiment.limit_up_down}}</text>
-          <text class="sent-lbl">涨停 : 跌停</text>
+          <text class="sent-lbl">{{article.market_sentiment.seal_rate ? '涨停 : 炸板' : '涨停 : 跌停'}}</text>
         </view>
       </view>
       <text class="rd-para">{{article.market_sentiment.summary}}</text>
     </block>
 
-    <!-- 龙虎榜复盘：二、资金聚焦（Top 8 净买入前列，点击直达K线诊断） -->
+    <!-- 龙虎榜复盘：二、资金聚焦（Top 8 席位穿透，点击直达K线诊断） -->
     <block wx:if="{{article.top_funds && article.top_funds.length > 0}}">
-      <view class="sec-center-title">二、资金聚焦（龙虎榜净买入前列）</view>
+      <view class="sec-center-title">二、龙虎榜买卖前五席位穿透（点击诊股）</view>
       <view
         class="fund-card"
         wx:for="{{article.top_funds}}"
@@ -52,6 +73,15 @@
         <view class="flex-between">
           <text class="fund-name">{{item.name}}（{{item.code}}）· {{item.sector}}</text>
           <text class="fund-net text-up">净买 {{item.net_buy}}</text>
+        </view>
+        <view class="seat-verdict-row" wx:if="{{item.seat_verdict}}">
+          <text class="seat-badge" style="background:{{item.seat_color || '#475569'}}">{{item.seat_verdict}}</text>
+          <text class="seat-sum">{{item.seat_summary}}</text>
+        </view>
+        <view class="buy-seat-list" wx:if="{{item.buy_top3 && item.buy_top3.length > 0}}">
+          <text class="buy-seat-item" wx:for="{{item.buy_top3}}" wx:for-item="bs" wx:key="dept">
+            买：{{bs.tag || bs.dept}}（{{bs.net_wan >= 0 ? '+' : ''}}{{bs.net_wan}}万）
+          </text>
         </view>
         <text class="fund-reason">{{item.reason}}</text>
       </view>

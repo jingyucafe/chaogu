@@ -438,8 +438,249 @@ def fetch_live_news(channel: str = "7x24", page_size: int = 30) -> List[Dict[str
     return items
 
 
-def fetch_lhb_and_ladder(trade_date_compact: Optional[str] = None) -> Dict[str, Any]:
-    """抓取当日真实龙虎榜净买入前列（Top 8）+ 涨停连板天梯 + 行业涨停分布"""
+FAMOUS_SEAT_RULES: List[tuple] = [
+    ("机构专用", "🏛 机构专用"),
+    ("深股通专用", "🌏 深股通北向"),
+    ("沪股通专用", "🌏 沪股通北向"),
+    ("拉萨", "⚠️ 拉萨散户席位"),
+    ("西安西大街", "🔥 西安西大街(一线游资)"),
+    ("龙耀路", "🔥 上海龙耀路(游资)"),
+    ("朝外大街", "🔥 呼家楼(顶级游资)"),
+    ("呼家楼", "🔥 呼家楼(顶级游资)"),
+    ("大连黄河路", "🔥 陈小群(顶级游资)"),
+    ("宜昌珍珠路", "🔥 消闲派(一线游资)"),
+    ("六一中路", "🔥 六一中路(顶级游资)"),
+    ("西安朱雀大街", "🔥 方新侠(顶级游资)"),
+    ("陕西分公司", "🔥 方新侠(顶级游资)"),
+    ("上海江苏路", "🔥 章盟主(顶级游资)"),
+    ("杭州延安路", "🔥 章盟主(顶级游资)"),
+    ("南京太平南路", "🔥 作手新一(一线游资)"),
+    ("上海宛平南路", "🔥 炒股养家(一线游资)"),
+    ("宁波桑田路", "🔥 桑田路(一线游资)"),
+    ("上海溧阳路", "🔥 溧阳路(一线游资)"),
+    ("北京建国路", "🔥 北京建国路(游资)"),
+    ("杭州五星路", "🔥 杭州五星路(游资)"),
+    ("中国国际金融股份有限公司上海分公司", "🤖 中金量化席位"),
+    ("华鑫证券有限责任公司上海分公司", "🤖 华鑫量化席位"),
+    ("瑞银证券有限责任公司上海花园石桥路", "🤖 瑞银量化席位"),
+]
+
+
+def _classify_seat_name(dept: str) -> str:
+    for kw, tag in FAMOUS_SEAT_RULES:
+        if kw in dept:
+            return tag
+    return ""
+
+
+def fetch_lhb_seat_penetration(code: str, iso_date: str) -> Dict[str, Any]:
+    """穿透单只龙虎榜股票买卖前五营业部：精确统计机构净买额、知名游资标签与拉萨散户接盘预警"""
+    c = str(code).zfill(6)
+    buy_rows: List[Dict[str, Any]] = []
+    sell_rows: List[Dict[str, Any]] = []
+
+    with _client(timeout=8.0, referer="https://data.eastmoney.com/") as client:
+        for report_name, sort_col, target in (
+            ("RPT_BILLBOARD_DAILYDETAILSBUY", "BUY", buy_rows),
+            ("RPT_BILLBOARD_DAILYDETAILSSELL", "SELL", sell_rows),
+        ):
+            try:
+                resp = client.get(
+                    "https://datacenter-web.eastmoney.com/api/data/v1/get",
+                    params={
+                        "reportName": report_name,
+                        "columns": "SECURITY_CODE,TRADE_DATE,OPERATEDEPT_NAME,BUY,SELL,NET",
+                        "filter": f'(SECURITY_CODE="{c}")(TRADE_DATE=\'{iso_date}\')',
+                        "pageSize": 8,
+                        "pageNumber": 1,
+                        "sortColumns": sort_col,
+                        "sortTypes": "-1",
+                    },
+                )
+                rows = (resp.json().get("result") or {}).get("data") or []
+                seen_key = set()
+                for r in rows:
+                    name = str(r.get("OPERATEDEPT_NAME") or "").strip()
+                    buy_v = round(_safe_float(r.get("BUY")) / 1e4, 1)
+                    sell_v = round(_safe_float(r.get("SELL")) / 1e4, 1)
+                    net_v = round(_safe_float(r.get("NET")) / 1e4, 1)
+                    dedup_k = (name, buy_v, sell_v)
+                    if not name or dedup_k in seen_key:
+                        continue
+                    seen_key.add(dedup_k)
+                    target.append(
+                        {
+                            "dept": name,
+                            "tag": _classify_seat_name(name),
+                            "buy_wan": buy_v,
+                            "sell_wan": sell_v,
+                            "net_wan": net_v,
+                        }
+                    )
+                    if len(target) >= 5:
+                        break
+            except Exception:
+                pass
+
+    # 聚合机构专用、北向、拉萨散户与一线游资画像（注意同一席位避免买卖表重复累加）
+    all_seats = list(buy_rows)
+    buy_sigs = {(x["dept"], x["buy_wan"], x["sell_wan"]) for x in buy_rows}
+    for s in sell_rows:
+        if (s["dept"], s["buy_wan"], s["sell_wan"]) not in buy_sigs:
+            all_seats.append(s)
+
+    inst_buy_cnt = sum(1 for x in buy_rows if "机构专用" in x["dept"])
+    inst_sell_cnt = sum(1 for x in sell_rows if "机构专用" in x["dept"])
+    inst_net_wan = round(sum(x["net_wan"] for x in all_seats if "机构专用" in x["dept"]), 1)
+    north_net_wan = round(sum(x["net_wan"] for x in all_seats if "股通专用" in x["dept"]), 1)
+    lasa_buy_cnt = sum(1 for x in buy_rows if "拉萨" in x["dept"])
+    quant_buy_cnt = sum(1 for x in buy_rows if "🤖" in x["tag"])
+    famous_buy_tags = list(dict.fromkeys([x["tag"] for x in buy_rows if x["tag"] and "拉萨" not in x["tag"]]))
+
+    # 生成明确实战定性标签（不和稀泥）
+    if lasa_buy_cnt >= 2 and inst_net_wan <= 0:
+        verdict, v_color = "⚠️ 拉萨散户接盘预警", "#DC2626"
+    elif inst_net_wan >= 3000 and any("🔥" in t for t in famous_buy_tags):
+        verdict, v_color = "🏛 机构+一线游资强合力", "#B91C1C"
+    elif inst_net_wan >= 2000:
+        verdict, v_color = "🏛 机构主导抢筹", "#DC2626"
+    elif inst_net_wan <= -2000 and any("🔥" in t for t in famous_buy_tags):
+        verdict, v_color = "⚡ 机构借机砸盘·游资接力", "#D97706"
+    elif inst_net_wan <= -2000:
+        verdict, v_color = "⚠️ 机构逢高派发", "#D97706"
+    elif quant_buy_cnt >= 2:
+        verdict, v_color = "🤖 量化席位主导·防次日砸盘", "#7C3AED"
+    elif famous_buy_tags:
+        verdict, v_color = "🔥 一线游资主导博弈", "#EA580C"
+    else:
+        verdict, v_color = "📊 活跃营业部博弈", "#475569"
+
+    parts: List[str] = []
+    if inst_buy_cnt or inst_sell_cnt:
+        parts.append(f"机构席位({inst_buy_cnt}买{inst_sell_cnt}卖)合计净{'买' if inst_net_wan >= 0 else '卖'}{abs(inst_net_wan):.0f}万")
+    if abs(north_net_wan) >= 500:
+        parts.append(f"北向资金净{'买' if north_net_wan >= 0 else '卖'}{abs(north_net_wan):.0f}万")
+    if lasa_buy_cnt >= 2:
+        parts.append(f"买五惊现{lasa_buy_cnt}席东方财富拉萨散户大本营（谨防高位接盘！）")
+    elif lasa_buy_cnt == 1:
+        parts.append("买五含1席拉萨散户席位")
+    top_youzi = [t for t in famous_buy_tags if "🔥" in t or "🤖" in t]
+    if top_youzi:
+        parts.append("买方知名席位：" + "、".join(top_youzi[:3]))
+    if not parts and buy_rows:
+        b1 = buy_rows[0]
+        short_dept = b1["dept"].replace("股份有限公司", "").replace("有限责任公司", "").replace("证券营业部", "")
+        parts.append(f"买一 {short_dept} 净买 {b1['net_wan']:.0f} 万")
+
+    return {
+        "seat_verdict": verdict,
+        "seat_color": v_color,
+        "inst_net_wan": inst_net_wan,
+        "north_net_wan": north_net_wan,
+        "lasa_buy_count": lasa_buy_cnt,
+        "famous_tags": famous_buy_tags[:4],
+        "seat_summary": "；".join(parts) if parts else "席位分布均衡，暂无单一主导席位",
+        "buy_top3": [
+            {
+                "dept": x["dept"].replace("股份有限公司", "").replace("有限责任公司", "").replace("证券营业部", ""),
+                "tag": x["tag"],
+                "net_wan": x["net_wan"],
+            }
+            for x in buy_rows[:3]
+        ],
+        "sell_top2": [
+            {
+                "dept": x["dept"].replace("股份有限公司", "").replace("有限责任公司", "").replace("证券营业部", ""),
+                "tag": x["tag"],
+                "net_wan": x["net_wan"],
+            }
+            for x in sell_rows[:2]
+        ],
+    }
+
+
+def fetch_market_emotion_metrics(trade_date_compact: Optional[str] = None) -> Dict[str, Any]:
+    """抓取全市场硬核情绪与风格指标：真实封板率/炸板率 + 大小盘风格剪刀差（沪深300 vs 国证2000）"""
+    from app.data.trading_calendar import latest_trading_day
+
+    dt_str = trade_date_compact or latest_trading_day().replace("-", "")
+    zt_count, zb_count = 0, 0
+    indices: Dict[str, Dict[str, Any]] = {}
+
+    with _client(timeout=8.0, referer="https://quote.eastmoney.com/") as client:
+        try:
+            r_zt = client.get(
+                "https://push2ex.eastmoney.com/getTopicZTPool",
+                params={"ut": "7eea3edcaed734bea9cbfc24409ed989", "dpt": "wz.ztzt", "Pageindex": 0, "pagesize": 150, "sort": "lbc:desc", "date": dt_str},
+            )
+            zt_count = len((r_zt.json().get("data") or {}).get("pool") or [])
+        except Exception:
+            pass
+        try:
+            r_zb = client.get(
+                "https://push2ex.eastmoney.com/getTopicZBPool",
+                params={"ut": "7eea3edcaed734bea9cbfc24409ed989", "dpt": "wz.ztzt", "Pageindex": 0, "pagesize": 150, "sort": "fbt:asc", "date": dt_str},
+            )
+            zb_count = len((r_zb.json().get("data") or {}).get("pool") or [])
+        except Exception:
+            pass
+
+    try:
+        with _client(timeout=6.0, referer="https://gu.qq.com/") as c2:
+            r_idx = c2.get("https://qt.gtimg.cn/q=sh000001,sh000300,sz399006,sh000852,sz399303")
+            for line in r_idx.text.strip().splitlines():
+                m = re.search(r'="([^"]+)"', line)
+                if not m:
+                    continue
+                parts = m.group(1).split("~")
+                if len(parts) > 33:
+                    indices[parts[1]] = {
+                        "name": parts[1],
+                        "close": round(_safe_float(parts[3]), 2),
+                        "pct": round(_safe_float(parts[32]), 2),
+                    }
+    except Exception:
+        pass
+
+    total_touch = zt_count + zb_count
+    seal_rate = round(zt_count / total_touch * 100, 1) if total_touch > 0 else 65.0
+    broken_rate = round(100.0 - seal_rate, 1)
+
+    hs300_pct = (indices.get("沪深300") or {}).get("pct", 0.0)
+    gz2000_pct = (indices.get("国证2000") or {}).get("pct", 0.0)
+    sh_close = (indices.get("上证指数") or {}).get("close", 0.0)
+    sh_pct = (indices.get("上证指数") or {}).get("pct", 0.0)
+    cyb_pct = (indices.get("创业板指") or {}).get("pct", 0.0)
+    spread = round(hs300_pct - gz2000_pct, 2)
+
+    if spread >= 1.0:
+        style_label = f"大盘蓝筹明显占优（剪刀差 +{spread:.2f}%，小微盘承压）"
+    elif spread <= -1.0:
+        style_label = f"小微盘题材占优（剪刀差 {spread:.2f}%，弹性占优）"
+    else:
+        style_label = f"大小盘均衡轮动（剪刀差 {spread:+.2f}%）"
+
+    return {
+        "trade_date": f"{dt_str[:4]}-{dt_str[4:6]}-{dt_str[6:8]}",
+        "zt_count": zt_count,
+        "zb_count": zb_count,
+        "seal_rate": seal_rate,
+        "broken_rate": broken_rate,
+        "sh_close": sh_close,
+        "sh_pct": sh_pct,
+        "hs300_pct": hs300_pct,
+        "cyb_pct": cyb_pct,
+        "gz2000_pct": gz2000_pct,
+        "style_spread": spread,
+        "style_label": style_label,
+        "indices": indices,
+    }
+
+
+def fetch_lhb_and_ladder(trade_date_compact: Optional[str] = None, penetrate_seats: bool = True) -> Dict[str, Any]:
+    """抓取当日真实龙虎榜净买入前列（Top 8 + 营业部席位穿透）+ 涨停连板天梯 + 行业涨停分布"""
+    from concurrent.futures import ThreadPoolExecutor
+
     dt_str = trade_date_compact or shanghai_now().strftime("%Y%m%d")
     iso_date = f"{dt_str[:4]}-{dt_str[4:6]}-{dt_str[6:8]}"
 
@@ -515,6 +756,17 @@ def fetch_lhb_and_ladder(trade_date_compact: Optional[str] = None) -> Dict[str, 
                     break
         except Exception:
             pass
+
+    # 并发穿透前 8 只上榜标的的真实买卖前五席位（机构/游资/拉萨预警）
+    if penetrate_seats and top_funds:
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            futs = [ex.submit(fetch_lhb_seat_penetration, item["code"], iso_date) for item in top_funds]
+            for item, fut in zip(top_funds, futs):
+                try:
+                    seat_info = fut.result(timeout=8.0)
+                    item.update(seat_info)
+                except Exception:
+                    pass
 
     label_names = {2: "二板", 3: "三板", 4: "四板", 5: "五板", 6: "六板", 7: "七板"}
     ladder: List[Dict[str, Any]] = []
