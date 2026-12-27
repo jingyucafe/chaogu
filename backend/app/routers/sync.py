@@ -23,9 +23,25 @@ def sync_status():
     }
 
 
+@router.get("/sources")
+def data_sources_status():
+    """查看多源行情适配器状态（内置免费源 / Tushare Pro / AkShare / 聚宽 / Choice）"""
+    from app.data.multi_source_adapter import get_multi_source_adapter
+
+    return get_multi_source_adapter().status()
+
+
+@router.post("/feishu")
+def trigger_feishu_sync(_admin=Depends(require_admin)):
+    """仅管理员可手动触发飞书多维表格（Bitable）与群交互卡片同步"""
+    from app.scheduler import job_feishu_daily_sync
+
+    return job_feishu_daily_sync(force=True)
+
+
 @router.post("/run")
 def trigger_sync(
-    scope: str = Query("all", description="all / news / strategies / research / evaluate"),
+    scope: str = Query("all", description="all / news / strategies / research / evaluate / feishu"),
     _admin=Depends(require_admin),
 ):
     """仅管理员可触发全量实时同步，防止外部恶意刷爆行情源"""

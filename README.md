@@ -84,9 +84,16 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 ---
 
-## 四、v3.0 生产级核心能力清单
+## 四、v3.1 全栈生态能力清单（Skill + MCP + 飞书 + 多源行情 + 券商桥接）
 1. **微信登录 + JWT + 三级权限（RBAC）+ VIP 兑换码**：普通会员可查看研报、使用模拟持仓与个人参数试算，无法越权修改全局参数、触发全市场同步或发布首席观点。
 2. **A 股 2026–2027 法定节假日交易日历**：自动跳过元旦/春节/清明/五一/端午/中秋/国庆与周末，休市日快照自动锚定最近有效交易日。
-3. **牛 / 震 / 熊三套自适应参数预设 + 模拟持仓闭环**：根据大盘情绪温度自动推荐档位；支持个股一键「💼 模拟买入」，自动绑定止损线与 CYQ 压力位并实时预警。
-4. **龙虎榜机构净买入 & 3 板+ 主线板块联动加分**：自动回馈到尾盘选股打分，打出 `🏛 机构席位加持` / `🔥 主线连板共振` 金色徽章。
-5. **Canvas 2D K 线手指拖动十字线查价 + 右侧 CYQ 筹码峰 + SQLite 增量 K 线缓存**（带 `singleflight` 并发防击穿锁）。
+3. **机构级深度投研引擎（金字塔结构：先重点结论 → 再深度全文）**：财经早读（全球8资产全景表 + 公告淘金/避雷雷达 + 新闻→板块高低位映射）、首席观点（7大宽基表 + 49行业强弱双边表 + 三类账户剧本）、龙虎榜复盘（情绪周期 + 游资作战图谱 + 买卖前五双边席位穿透 + 涨停封单成色表）。
+4. **专属 Skill 与标准 MCP Server**：
+   - Skill 路径：`.agents/skills/jingyu-quant-ops/SKILL.md`
+   - MCP Server：`backend/mcp_server.py`（配置见 `.agents/mcp_config.json` 与 `.mcp.json`，暴露选股、诊股、复盘、飞书同步、多源查询、持仓预警 6 大工具）。
+5. **飞书多维表格（Bitable）& 飞书群卡片自动同步**：
+   - 配置 `WEBHOOK_FEISHU`（群机器人卡片，1 分钟可用）和/或 `FEISHU_APP_ID`、`FEISHU_APP_SECRET`、`FEISHU_BITABLE_APP_TOKEN`、`FEISHU_PICKS_TABLE_ID`、`FEISHU_RESEARCH_TABLE_ID`（飞书多维表格自动写入），交易日 **14:36 / 17:36** 自动执行，或调用 `POST /api/sync/feishu`。
+6. **多源免费行情适配器（`GET /api/sync/sources`）**：
+   - 默认内置免费实时源（东财/新浪/腾讯）+ **Tushare Pro 官方免费积分档**（配置 `TUSHARE_TOKEN` 自动启用 `trade_cal / daily / daily_basic`）+ **AkShare 开源免费库**自动探测 + Choice / 聚宽标准付费接口位。
+7. **外部实盘券商持仓桥接与 CSV 同步（`/api/broker/sync` & `/api/broker/sync/csv`）**：
+   - 支持本地 Windows 迅投 **QMT / miniQMT** 运行 `backend/scripts/qmt_bridge_client.py` 定时只读上报真实持仓，或直接粘贴同花顺/东方财富/通达信导出的持仓 CSV 文本一键同步，自动绑定 CYQ 止盈线与建议止损价并推送飞书预警。

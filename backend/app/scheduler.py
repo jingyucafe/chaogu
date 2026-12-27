@@ -119,6 +119,27 @@ def job_lhb_review(force: bool = False) -> Dict[str, Any]:
     return generate_daily_lhb_review()
 
 
+def job_feishu_daily_sync(force: bool = False) -> Dict[str, Any]:
+    """交易日自动将尾盘选股、三大深度复盘结论与券商持仓预警同步至飞书多维表格与群卡片"""
+    if _skip_if_holiday("feishu_sync", force):
+        return {"skipped": True}
+    from app.data.seed_data import RESEARCH_COLUMNS
+    from app.database import list_db_research_articles
+    from app.services.broker_sync import get_enriched_positions_summary
+    from app.services.feishu_sync import sync_daily_to_feishu
+
+    tail_res = scan_tail_live(params=_load_admin_tail_params(), save_snapshot=False, force_refresh=False)
+    col_titles = {"morning": "财经早读", "chief": "首席观点", "lhb": "龙虎榜复盘"}
+    arts = []
+    for k, title in col_titles.items():
+        rows = list_db_research_articles(k, limit=1)
+        art = rows[0] if rows else RESEARCH_COLUMNS[k]["articles"][0]
+        arts.append({"column_key": k, "column_title": title, "article": art})
+    port = get_enriched_positions_summary("whale_admin")
+    alerts = [p for p in port["open_positions"] if p["alert"]["level"] in ("stop_loss", "take_profit", "near_stop")]
+    return sync_daily_to_feishu(tail_res, arts, broker_alerts=alerts)
+
+
 def run_manual_sync(scope: str = "all") -> Dict[str, Any]:
     """手动一键全量或分项实时同步（强制执行不受休市跳过限制）"""
     results: Dict[str, Any] = {}
@@ -138,6 +159,8 @@ def run_manual_sync(scope: str = "all") -> Dict[str, Any]:
         results["morning"] = generate_daily_morning_brief()["title"]
         results["chief"] = generate_daily_chief_insight()["title"]
         results["lhb"] = generate_daily_lhb_review()["title"]
+    if scope in ("all", "feishu"):
+        results["feishu"] = job_feishu_daily_sync(force=True)
     if scope == "evaluate":
         results["evaluated"] = job_evaluate_next_day(force=True)
     return results
@@ -159,14 +182,18 @@ def start_scheduler() -> Optional[BackgroundScheduler]:
     scheduler.add_job(job_early_lock, CronTrigger(day_of_week="mon-fri", hour=9, minute=25, timezone="Asia/Shanghai"), id="early_lock", replace_existing=True)
     # 4. 交易日 14:30 尾盘8条规则初选
     scheduler.add_job(job_tail_scan, CronTrigger(day_of_week="mon-fri", hour=14, minute=30, timezone="Asia/Shanghai"), id="tail_scan", replace_existing=True)
-    # 5. 交易日 15:00 尾盘成分股锁定
+    # 5. 交易日 14:36 自动同步尾盘选股与持仓预警至飞书
+    scheduler.add_job(job_feishu_daily_sync, CronTrigger(day_of_week="mon-fri", hour=14, minute=36, timezone="Asia/Shanghai"), id="feishu_tail_sync", replace_existing=True)
+    # 6. 交易日 15:00 尾盘成分股锁定
     scheduler.add_job(job_tail_lock, CronTrigger(day_of_week="mon-fri", hour=15, minute=0, timezone="Asia/Shanghai"), id="tail_lock", replace_existing=True)
-    # 6. 交易日 15:15 核算前一日入选股真实次日最高涨幅
+    # 7. 交易日 15:15 核算前一日入选股真实次日最高涨幅
     scheduler.add_job(job_evaluate_next_day, CronTrigger(day_of_week="mon-fri", hour=15, minute=15, timezone="Asia/Shanghai"), id="evaluate_next_day", replace_existing=True)
-    # 7. 交易日 16:00 首席观点自动生成
+    # 8. 交易日 16:00 首席观点自动生成
     scheduler.add_job(job_chief_insight, CronTrigger(day_of_week="mon-fri", hour=16, minute=0, timezone="Asia/Shanghai"), id="chief_insight", replace_existing=True)
-    # 8. 交易日 17:30 龙虎榜与连板天梯复盘
+    # 9. 交易日 17:30 龙虎榜与连板天梯复盘
     scheduler.add_job(job_lhb_review, CronTrigger(day_of_week="mon-fri", hour=17, minute=30, timezone="Asia/Shanghai"), id="lhb_review", replace_existing=True)
+    # 10. 交易日 17:36 自动同步盘后完整复盘（早读/首席/龙虎榜）至飞书多维表格与群卡片
+    scheduler.add_job(job_feishu_daily_sync, CronTrigger(day_of_week="mon-fri", hour=17, minute=36, timezone="Asia/Shanghai"), id="feishu_eod_sync", replace_existing=True)
 
     scheduler.start()
     _SCHEDULER = scheduler

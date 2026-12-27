@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "jingyu-zhitou": {
+      "command": "python3",
+      "args": ["backend/mcp_server.py"],
+      "env": {
+        "WEBHOOK_FEISHU": "",
+        "FEISHU_APP_ID": "",
+        "FEISHU_APP_SECRET": "",
+        "FEISHU_BITABLE_APP_TOKEN": "",
+        "FEISHU_PICKS_TABLE_ID": "",
+        "FEISHU_RESEARCH_TABLE_ID": "",
+        "TUSHARE_TOKEN": "",
+        "LLM_API_KEY": ""
+      }
+    }
+  }
+}
