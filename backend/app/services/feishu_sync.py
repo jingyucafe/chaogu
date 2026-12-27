@@ -284,15 +284,28 @@ def sync_daily_to_feishu(
         except Exception as e:
             result["errors"].append(f"Feishu webhook exception: {e}")
 
-    # 2. 写入飞书多维表格（Bitable Open API）
+    # 2. 写入飞书多维表格（Bitable Open API，支持直接粘贴整条 /base/ 或 /wiki/ 网址）
     if app_id and app_secret and bitable_token:
         try:
             token = _get_tenant_access_token(app_id, app_secret)
             headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+            clean_tok = bitable_token.strip()
+            is_wiki = "/wiki/" in clean_tok
+            for marker in ("/base/", "/wiki/"):
+                if marker in clean_tok:
+                    clean_tok = clean_tok.split(marker, 1)[1]
+                    break
+            clean_tok = clean_tok.split("?", 1)[0].split("#", 1)[0].strip("/")
             with httpx.Client(timeout=12.0, headers=headers) as client:
+                if is_wiki or not clean_tok.startswith("bas"):
+                    rw = client.get(f"{FEISHU_API_BASE}/wiki/v2/spaces/get_node", params={"token": clean_tok})
+                    if rw.status_code == 200 and rw.json().get("code") == 0:
+                        node = (rw.json().get("data") or {}).get("node") or {}
+                        if node.get("obj_type") == "bitable" and node.get("obj_token"):
+                            clean_tok = str(node["obj_token"])
                 if picks_table_id and picks_records:
                     r1 = client.post(
-                        f"{FEISHU_API_BASE}/bitable/v1/apps/{bitable_token}/tables/{picks_table_id}/records/batch_create",
+                        f"{FEISHU_API_BASE}/bitable/v1/apps/{clean_tok}/tables/{picks_table_id}/records/batch_create",
                         json={"records": picks_records},
                     )
                     r1.raise_for_status()
@@ -303,7 +316,7 @@ def sync_daily_to_feishu(
                         result["errors"].append(f"Bitable picks error: {d1.get('msg')}")
                 if research_table_id and research_records:
                     r2 = client.post(
-                        f"{FEISHU_API_BASE}/bitable/v1/apps/{bitable_token}/tables/{research_table_id}/records/batch_create",
+                        f"{FEISHU_API_BASE}/bitable/v1/apps/{clean_tok}/tables/{research_table_id}/records/batch_create",
                         json={"records": research_records},
                     )
                     r2.raise_for_status()

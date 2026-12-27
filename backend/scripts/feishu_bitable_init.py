@@ -90,6 +90,54 @@ def get_tenant_token(app_id: str, app_secret: str) -> str:
         return str(data["tenant_access_token"])
 
 
+def _extract_raw_token(val: str) -> tuple:
+    """支持直接粘贴整条飞书网址或纯 token，返回 (token, is_wiki_hint)"""
+    s = (val or "").strip()
+    is_wiki = "/wiki/" in s
+    for marker in ("/base/", "/wiki/"):
+        if marker in s:
+            s = s.split(marker, 1)[1]
+            break
+    s = s.split("?", 1)[0].split("#", 1)[0].strip("/")
+    return s, is_wiki
+
+
+def resolve_bitable_app_token(token: str, raw_input: str) -> str:
+    """自动清洗 URL，并在检测到知识库 /wiki/ 节点时自动换取底层 Bitable app_token"""
+    raw_tok, is_wiki = _extract_raw_token(raw_input)
+    with httpx.Client(timeout=12.0) as client:
+        # 先直接尝试作为普通 Bitable app_token（如果不是明确 /wiki/）
+        if not is_wiki:
+            r0 = client.get(
+                f"{FEISHU_API_BASE}/bitable/v1/apps/{raw_tok}/tables",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            if r0.status_code == 200 and r0.json().get("code") == 0:
+                return raw_tok
+
+        # 尝试通过知识库接口将 wiki node_token 转换为真实的 bitable obj_token
+        rw = client.get(
+            f"{FEISHU_API_BASE}/wiki/v2/spaces/get_node",
+            params={"token": raw_tok},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        if rw.status_code == 200:
+            wd = rw.json()
+            if wd.get("code") == 0:
+                node = (wd.get("data") or {}).get("node") or {}
+                if node.get("obj_type") == "bitable" and node.get("obj_token"):
+                    print(f"  ℹ 检测到知识库多维表格，已自动解析底层 app_token: {node['obj_token']}")
+                    return str(node["obj_token"])
+            elif is_wiki:
+                raise RuntimeError(
+                    f"检测到你的表格建在飞书知识库(/wiki/)中，自动解析失败：{wd.get('msg')}。\n"
+                    f"解决方法二选一：\n"
+                    f"  1) 在飞书「云文档 → 我的空间」新建普通多维表格（网址含 /base/，无需额外权限）；\n"
+                    f"  2) 或在飞书开放平台「权限管理」开通 wiki:wiki:readonly（查看知识库）后再重跑。"
+                )
+    return raw_tok
+
+
 def list_existing_tables(token: str, app_token: str) -> Dict[str, str]:
     with httpx.Client(timeout=12.0) as client:
         resp = client.get(
@@ -139,6 +187,7 @@ def main() -> None:
 
     print("1/3 正在向飞书开放平台换取 tenant_access_token ...")
     token = get_tenant_token(app_id, app_secret)
+    app_token = resolve_bitable_app_token(token, app_token)
     print("2/3 正在检查多维表格中是否已存在目标数据表 ...")
     existing = list_existing_tables(token, app_token)
 
