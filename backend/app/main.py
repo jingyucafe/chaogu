@@ -2,6 +2,10 @@
 
 from contextlib import asynccontextmanager
 
+from app.env_loader import load_local_env
+
+load_local_env()
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 

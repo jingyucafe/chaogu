@@ -1,5 +1,7 @@
 const api = require('../../utils/api');
 
+const SAMPLE_BROKER_CSV = '证券代码,证券名称,股票余额,可用余额,参考成本价,最新价\n000795,英洛华,2000,2000,11.20,13.68\n300750,宁德时代,200,200,248.00,262.50\n002475,立讯精密,1000,1000,38.40,36.10';
+
 Page({
   data: {
     user: null,
@@ -7,11 +9,18 @@ Page({
     watchlist: [],
     dataMode: 'local_engine',
     syncSummary: '',
+    feishuSummary: '',
     portfolio: null,
+    brokerSummary: null,
+    brokerPositions: [],
+    dataSources: [],
     showRedeem: false,
     redeemInput: '',
     showFeedback: false,
     feedbackText: '',
+    showBrokerCsv: false,
+    csvInput: '',
+    csvLabel: '同花顺/东财CSV',
   },
 
   async onShow() {
@@ -22,9 +31,24 @@ Page({
       watchlist: app.globalData.watchlist || [],
       dataMode: app.globalData.dataMode || 'local_engine',
     });
-    const [st, port] = await Promise.all([api.getSyncStatus(), api.getPortfolio()]);
+    const [st, port, brokerRes, srcRes] = await Promise.all([
+      api.getSyncStatus(),
+      api.getPortfolio(),
+      api.getBrokerPositions(),
+      api.getDataSources(),
+    ]);
     if (port) {
       this.setData({ portfolio: port });
+    }
+    if (brokerRes) {
+      const onlyExternal = (brokerRes.open_positions || []).filter((p) => p.account_source !== 'paper_sim');
+      this.setData({
+        brokerSummary: brokerRes.summary || null,
+        brokerPositions: onlyExternal,
+      });
+    }
+    if (srcRes && srcRes.sources) {
+      this.setData({ dataSources: srcRes.sources });
     }
     if (st && st.data_source === 'eastmoney_live') {
       this.setData({
@@ -50,6 +74,78 @@ Page({
       } else {
         wx.showToast({ title: '仅管理员可执行全市场同步', icon: 'none' });
       }
+    } finally {
+      wx.hideLoading();
+    }
+  },
+
+  async triggerFeishuSync() {
+    wx.showLoading({ title: '正在同步至飞书...' });
+    try {
+      const res = await api.syncFeishu();
+      if (res && res.ok) {
+        const msg = res.dry_run
+          ? '🟡 飞书预演成功（后端 .env 填入 WEBHOOK_FEISHU 或 Bitable 密钥后即真实推送）'
+          : `✅ 已同步飞书：卡片${res.webhook_sent ? '已发' : '未配'}｜选股${res.bitable_picks_written || 0}行｜复盘${res.bitable_research_written || 0}篇`;
+        this.setData({ feishuSummary: msg });
+        wx.showToast({ title: res.dry_run ? '预演通过，待填密钥' : '飞书同步成功', icon: 'success' });
+      } else {
+        wx.showToast({ title: '仅管理员可触发飞书同步', icon: 'none' });
+      }
+    } catch (e) {
+      wx.showToast({ title: e.message || '飞书同步失败', icon: 'none' });
+    } finally {
+      wx.hideLoading();
+    }
+  },
+
+  openBrokerCsv() {
+    this.setData({ showBrokerCsv: true });
+  },
+
+  closeBrokerCsv() {
+    this.setData({ showBrokerCsv: false });
+  },
+
+  onCsvInput(e) {
+    this.setData({ csvInput: e.detail.value });
+  },
+
+  fillSampleCsv() {
+    this.setData({ csvInput: SAMPLE_BROKER_CSV });
+  },
+
+  async submitBrokerCsv() {
+    const txt = (this.data.csvInput || '').trim();
+    if (!txt) {
+      wx.showToast({ title: '请先粘贴券商持仓 CSV 文本', icon: 'none' });
+      return;
+    }
+    const app = getApp();
+    wx.showLoading({ title: '解析持仓与测算CYQ...' });
+    try {
+      if (app && !app.globalData.token) {
+        const loginRes = await api.login('鲸鱼策略师');
+        if (loginRes && loginRes.user) {
+          app.setLogin(loginRes.user, loginRes.token);
+          this.setData({ user: loginRes.user, unlocked: Boolean(loginRes.user.unlocked) });
+        }
+      }
+      const res = await api.syncBrokerCsv(txt, this.data.csvLabel);
+      if (res && res.ok) {
+        const brokerRes = await api.getBrokerPositions();
+        const onlyExternal = ((brokerRes && brokerRes.open_positions) || []).filter((p) => p.account_source !== 'paper_sim');
+        this.setData({
+          showBrokerCsv: false,
+          brokerSummary: (brokerRes && brokerRes.summary) || null,
+          brokerPositions: onlyExternal,
+        });
+        wx.showToast({ title: `已同步 ${res.synced_count || onlyExternal.length} 只持仓`, icon: 'success' });
+      } else {
+        wx.showToast({ title: (res && res.message) || 'CSV 解析失败', icon: 'none' });
+      }
+    } catch (e) {
+      wx.showToast({ title: e.message || '导入失败', icon: 'none' });
     } finally {
       wx.hideLoading();
     }

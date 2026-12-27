@@ -103,6 +103,62 @@
       <text class="menu-arrow">›</text>
     </view>
 
+    <!-- v3.1 新增：实盘券商持仓（QMT桥接 / 券商CSV导入）与 CYQ 止盈止损预警 -->
+    <view class="card">
+      <view class="wl-head">
+        <text class="wl-title">🏦 实盘券商持仓（QMT / CSV）</text>
+        <text class="csv-trigger" bindtap="openBrokerCsv">+ 粘贴CSV导入</text>
+      </view>
+      <block wx:if="{{brokerPositions.length > 0}}">
+        <view class="port-row" wx:for="{{brokerPositions}}" wx:key="code">
+          <view class="port-top">
+            <view data-code="{{item.code}}" bindtap="goStock">
+              <text class="wl-name">{{item.name}}</text>
+              <text class="src-tag">{{item.account_source === 'qmt_live' ? 'QMT实盘' : 'CSV导入'}}</text>
+              <text class="wl-code" style="display:block">{{item.code}} · {{item.shares}}股 · 成本¥{{item.entry_price}}</text>
+            </view>
+            <view class="port-right">
+              <text class="wl-pct {{item.pnl_pct >= 0 ? 'text-up' : 'text-down'}}">{{item.pnl_pct >= 0 ? '+' : ''}}{{item.pnl_pct}}%</text>
+            </view>
+          </view>
+          <view class="port-meta">
+            <text class="port-alert" style="color:{{item.alert.color}}">{{item.alert.label}}</text>
+            <text class="wl-code">止损¥{{item.stop_loss}} / CYQ止盈¥{{item.target_pressure}}</text>
+          </view>
+        </view>
+      </block>
+      <view wx:else style="font-size:22rpx;color:#8A92A6;line-height:1.6;padding:6rpx 0">
+        支持粘贴同花顺/东方财富/华泰导出的持仓 CSV，或在电脑运行 QMT 桥接脚本自动同步，系统将实时测算 CYQ 压力止盈位与止损预警。
+      </view>
+    </view>
+
+    <!-- v3.1 新增：一键飞书同步（多维表格 + 群交互卡片） -->
+    <view class="card menu-card" bindtap="triggerFeishuSync">
+      <view class="menu-left">
+        <text class="menu-icon">📨</text>
+        <view>
+          <text class="menu-title">一键同步选股与复盘至飞书</text>
+          <text class="menu-sub">{{feishuSummary || '交易日 14:36 & 17:36 自动推送 · 点此可立即手动触发'}}</text>
+        </view>
+      </view>
+      <text class="menu-arrow">›</text>
+    </view>
+
+    <!-- v3.1 新增：多源行情适配器状态看板 -->
+    <view class="card" wx:if="{{dataSources.length > 0}}">
+      <view class="wl-head">
+        <text class="wl-title">🔌 多源免费行情与数据接口</text>
+        <text class="wl-code">共 {{dataSources.length}} 路</text>
+      </view>
+      <view class="src-row" wx:for="{{dataSources}}" wx:key="id">
+        <view class="src-left">
+          <text class="src-dot {{item.enabled ? 'dot-on' : 'dot-off'}}"></text>
+          <text class="src-name">{{item.name}}</text>
+        </view>
+        <text class="src-status {{item.enabled ? 'st-on' : 'st-off'}}">{{item.enabled ? '已就绪' : '待配置'}}</text>
+      </view>
+    </view>
+
     <!-- 实时数据一键同步（仅管理员可见/可用） -->
     <view class="card menu-card" bindtap="triggerLiveSync">
       <view class="menu-left">
@@ -141,6 +197,28 @@
         </view>
       </view>
       <text class="menu-arrow">›</text>
+    </view>
+  </view>
+
+  <!-- v3.1 券商持仓 CSV 粘贴导入弹窗 -->
+  <view class="modal-mask" wx:if="{{showBrokerCsv}}" bindtap="closeBrokerCsv">
+    <view class="modal-box" catchtap="noop">
+      <view class="wl-head">
+        <text class="modal-title" style="margin-bottom:0">🏦 粘贴券商持仓 CSV</text>
+        <text class="csv-trigger" bindtap="fillSampleCsv">填入同花顺示例</text>
+      </view>
+      <text class="wl-code" style="display:block;margin:8rpx 0 14rpx">自动识别同花顺/东方财富/华泰/通达信导出的「证券代码、证券名称、股票余额、参考成本价」列</text>
+      <textarea
+        class="fb-input"
+        style="height:220rpx;font-family:monospace;font-size:22rpx"
+        placeholder="证券代码,证券名称,股票余额,可用余额,参考成本价..."
+        value="{{csvInput}}"
+        bindinput="onCsvInput"
+      />
+      <view class="modal-btns">
+        <view class="btn-outline" bindtap="closeBrokerCsv">取消</view>
+        <view class="btn-primary modal-submit" bindtap="submitBrokerCsv">立即解析并同步</view>
+      </view>
     </view>
   </view>
 

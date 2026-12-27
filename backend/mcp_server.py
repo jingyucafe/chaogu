@@ -23,6 +23,10 @@ BACKEND_DIR = Path(__file__).resolve().parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from app.env_loader import load_local_env
+
+load_local_env()
+
 from app.config import DEFAULT_TAIL_PARAMS
 from app.database import init_db, list_db_research_articles, list_paper_positions
 from app.data.provider import get_live_spot_and_sectors, get_stock_by_code

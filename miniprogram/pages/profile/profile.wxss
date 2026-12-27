@@ -261,3 +261,75 @@
   line-height: 68rpx;
   font-size: 26rpx;
 }
+
+.csv-trigger {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #C82E2E;
+  background: #FEF2F2;
+  border: 1rpx solid #FECACA;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+}
+
+.src-tag {
+  display: inline-block;
+  font-size: 19rpx;
+  font-weight: 700;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  margin-left: 8rpx;
+}
+
+.src-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12rpx 0;
+  border-top: 1rpx solid #F3F4F6;
+}
+
+.src-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.src-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+}
+
+.dot-on {
+  background: #10B981;
+}
+
+.dot-off {
+  background: #CBD5E1;
+}
+
+.src-name {
+  font-size: 24rpx;
+  color: #1F2430;
+  font-weight: 500;
+}
+
+.src-status {
+  font-size: 21rpx;
+  font-weight: 700;
+  padding: 4rpx 12rpx;
+  border-radius: 999rpx;
+}
+
+.st-on {
+  background: #ECFDF5;
+  color: #059669;
+}
+
+.st-off {
+  background: #F1F5F9;
+  color: #64748B;
+}

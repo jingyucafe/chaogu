@@ -337,4 +337,116 @@ module.exports = {
       () => ({ ok: true, message: '感谢您的建议，已记录到本地反馈箱！' })
     );
   },
+
+  // === v3.1 新增：实盘券商持仓（QMT/CSV）、多源行情与飞书同步 ===
+  getBrokerPositions() {
+    return withFallback(
+      () => request('/api/broker/positions'),
+      () => {
+        const localRows = (typeof wx !== 'undefined' && wx.getStorageSync && wx.getStorageSync('jingyu_broker_csv_positions')) || [];
+        return {
+          summary: {
+            total_positions: localRows.length,
+            broker_synced_count: localRows.length,
+            paper_count: 0,
+            alerts_count: localRows.filter((x) => x.alert && x.alert.level !== 'safe').length,
+            total_pnl_amount: Math.round(localRows.reduce((s, x) => s + (x.pnl_amount || 0), 0) * 100) / 100,
+            total_pnl_pct: 0,
+          },
+          open_positions: localRows,
+        };
+      }
+    );
+  },
+
+  syncBrokerCsv(csvText, accountLabel = '券商CSV导入') {
+    return withFallback(
+      () => request('/api/broker/sync/csv', 'POST', { csv_text: csvText, account_label: accountLabel, replace_existing: true }),
+      () => {
+        // 离线兜底：本地直接解析同花顺/东方财富/华泰中文 CSV 并计算 CYQ 止盈止损线
+        const lines = String(csvText || '').trim().split(/\r?\n/).filter((l) => l.trim());
+        if (lines.length < 2) return { ok: false, message: '请粘贴包含表头和至少一行持仓的 CSV 文本' };
+        const splitRow = (r) => r.split(/[\t,，]/).map((c) => c.trim().replace(/^"|"$/g, ''));
+        const headers = splitRow(lines[0]);
+        const findIdx = (keys) => headers.findIndex((h) => keys.some((k) => h.includes(k)));
+        const idxCode = findIdx(['代码', 'code']);
+        const idxName = findIdx(['名称', '简称', 'name']);
+        const idxShares = findIdx(['股票余额', '持仓数量', '证券数量', '股份余额', 'shares']);
+        const idxCost = findIdx(['成本', '买入均价', 'cost']);
+        const idxPrice = findIdx(['最新价', '现价', '市价', 'price']);
+        if (idxCode < 0 || idxShares < 0 || idxCost < 0) {
+          return { ok: false, message: '未识别到「证券代码/股票余额/成本价」表头列' };
+        }
+        const universe = mock.getUniverse();
+        const parsed = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = splitRow(lines[i]);
+          const rawCode = (cols[idxCode] || '').split('.')[0].replace(/\D/g, '');
+          const shares = parseInt(parseFloat(cols[idxShares] || '0'), 10);
+          const cost = parseFloat(cols[idxCost] || '0');
+          if (!rawCode || shares <= 0 || !(cost > 0)) continue;
+          const code = rawCode.padStart(6, '0');
+          const matched = universe.find((u) => u.code === code);
+          const curP = matched ? matched.price : (idxPrice >= 0 && parseFloat(cols[idxPrice]) > 0 ? parseFloat(cols[idxPrice]) : cost);
+          const stopLoss = Math.round(cost * 0.95 * 100) / 100;
+          const targetP = Math.round(cost * 1.1 * 100) / 100;
+          const pnlPct = Math.round(((curP - cost) / cost) * 10000) / 100;
+          const pnlAmt = Math.round((curP - cost) * shares * 100) / 100;
+          let alert = { level: 'safe', label: '📈 持仓安全运行中', color: '#2563EB' };
+          if (curP <= stopLoss) alert = { level: 'stop_loss', label: '🚨 触及止损线·建议果断止损', color: '#DC2626' };
+          else if (curP >= targetP) alert = { level: 'take_profit', label: '🎯 到达CYQ压力区·建议分批止盈', color: '#059669' };
+          else if (curP <= stopLoss * 1.015) alert = { level: 'near_stop', label: '⚠ 逼近止损位·密切盯盘', color: '#D97706' };
+          parsed.push({
+            account_source: 'broker_csv',
+            account_label: accountLabel,
+            code,
+            name: (idxName >= 0 && cols[idxName]) || (matched && matched.name) || code,
+            shares,
+            available_shares: shares,
+            entry_price: cost,
+            current_price: curP,
+            stop_loss: stopLoss,
+            target_pressure: targetP,
+            pnl_pct: pnlPct,
+            pnl_amount: pnlAmt,
+            alert,
+          });
+        }
+        if (typeof wx !== 'undefined' && wx.setStorageSync) {
+          wx.setStorageSync('jingyu_broker_csv_positions', parsed);
+        }
+        return { ok: true, synced_count: parsed.length, open_positions: parsed, message: `本地已解析 ${parsed.length} 只实盘持仓` };
+      }
+    );
+  },
+
+  getDataSources() {
+    return withFallback(
+      () => request('/api/sync/sources'),
+      () => ({
+        active_primary: 'builtin_free',
+        sources: [
+          { id: 'builtin_free', name: '东方财富/腾讯/新浪免费实时源', enabled: true, tier: '完全免费 · 零密钥' },
+          { id: 'tushare_pro', name: 'Tushare Pro 免费积分接口', enabled: false, tier: '填 TUSHARE_TOKEN 开启' },
+          { id: 'akshare_free', name: 'AkShare 开源免费库', enabled: false, tier: 'pip install akshare 自动开启' },
+          { id: 'joinquant_sdk', name: '聚宽 jqdatasdk（付费适配位）', enabled: false, tier: '商业付费账号位' },
+          { id: 'choice_em', name: '东方财富 Choice（付费适配位）', enabled: false, tier: '付费金融终端适配位' },
+        ],
+      })
+    );
+  },
+
+  syncFeishu() {
+    return withFallback(
+      () => request('/api/sync/feishu', 'POST', {}),
+      () => ({
+        ok: true,
+        dry_run: true,
+        webhook_sent: false,
+        bitable_picks_written: 0,
+        bitable_research_written: 0,
+        message: '离线预览模式：连接后端并配置 WEBHOOK_FEISHU 或 Bitable 密钥后即可真实推送飞书',
+      })
+    );
+  },
 };
