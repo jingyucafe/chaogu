@@ -1,0 +1,77 @@
+name: 🐳 鲸鱼智投每日自动同步飞书
+
+on:
+  schedule:
+    # 北京时间 08:20（UTC 00:20）周一至周五：财经早读 + 全球资产 + 公告排雷
+    - cron: '20 0 * * 1-5'
+    # 北京时间 14:36（UTC 06:36）周一至周五：14:30 尾盘 8 条规则精选 + CYQ 止盈止损
+    - cron: '36 6 * * 1-5'
+    # 北京时间 17:36（UTC 09:36）周一至周五：首席观点 + 龙虎榜买卖前五席位穿透复盘
+    - cron: '36 9 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: '推送时段（测试推荐选 all）'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - morning
+          - tail
+          - close
+      force:
+        description: '忽略休市日历强制推送（周末测试选 true）'
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  sync-feishu:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Shanghai
+      WEBHOOK_FEISHU: ${{ secrets.WEBHOOK_FEISHU }}
+      FEISHU_WEBHOOK_SECRET: ${{ secrets.FEISHU_WEBHOOK_SECRET }}
+      FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+      FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+      FEISHU_BITABLE_APP_TOKEN: ${{ secrets.FEISHU_BITABLE_APP_TOKEN }}
+      FEISHU_PICKS_TABLE_ID: ${{ secrets.FEISHU_PICKS_TABLE_ID }}
+      FEISHU_RESEARCH_TABLE_ID: ${{ secrets.FEISHU_RESEARCH_TABLE_ID }}
+      TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
+
+    steps:
+      - name: 拉取鲸鱼智投最新代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Python 3.12 环境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'backend/requirements.txt'
+
+      - name: 安装后端依赖
+        run: pip install -r backend/requirements.txt
+
+      - name: 执行实时选股/投研并自动推送飞书
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            SLOT="${{ github.event.inputs.slot }}"
+            FORCE_FLAG=""
+            if [ "${{ github.event.inputs.force }}" = "true" ]; then
+              FORCE_FLAG="--force"
+            fi
+          else
+            CRON="${{ github.event.schedule }}"
+            FORCE_FLAG=""
+            if [ "$CRON" = "20 0 * * 1-5" ]; then
+              SLOT="morning"
+            elif [ "$CRON" = "36 6 * * 1-5" ]; then
+              SLOT="tail"
+            else
+              SLOT="close"
+            fi
+          fi
+          echo "Running slot=${SLOT} force=${FORCE_FLAG}"
+          python3 backend/scripts/run_daily_feishu_job.py --slot "${SLOT}" ${FORCE_FLAG}

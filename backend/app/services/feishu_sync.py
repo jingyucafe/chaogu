@@ -127,57 +127,62 @@ def build_feishu_interactive_card(
     tail_result: Dict[str, Any],
     articles: List[Dict[str, Any]],
     broker_alerts: Optional[List[Dict[str, Any]]] = None,
+    card_title: Optional[str] = None,
+    include_picks: bool = True,
 ) -> Dict[str, Any]:
     """构建飞书群高颜值 Interactive 富文本决策卡片"""
-    regime = tail_result.get("market_regime") or {}
-    stocks = tail_result.get("stocks") or []
-    intercepted = tail_result.get("intercepted") or []
+    regime = (tail_result or {}).get("market_regime") or {}
+    stocks = (tail_result or {}).get("stocks") or []
+    intercepted = (tail_result or {}).get("intercepted") or []
     is_cb = regime.get("level") == "circuit_breaker"
 
-    elements: List[Dict[str, Any]] = [
-        {
-            "tag": "markdown",
-            "content": (
-                f"**📅 锚定交易日**：`{trade_date}`\n"
-                f"**🛡 第0条大盘择时**：**{regime.get('badge', '结构分化')}**（温度 {regime.get('temperature', 58)} 分｜建议仓位：{regime.get('suggested_position', '轻仓精选')}）\n"
-                f"{regime.get('advice', '')}"
-            ),
-        },
-        {"tag": "hr"},
-    ]
-
-    if is_cb:
+    elements: List[Dict[str, Any]] = []
+    if include_picks:
         elements.append(
             {
                 "tag": "markdown",
-                "content": "🛑 **已触发大盘冰点熔断**：今日系统强制建议空仓管住手，严禁盲目抄底！",
+                "content": (
+                    f"**📅 锚定交易日**：`{trade_date}`\n"
+                    f"**🛡 第0条大盘择时**：**{regime.get('badge', '结构分化')}**（温度 {regime.get('temperature', 58)} 分｜建议仓位：{regime.get('suggested_position', '轻仓精选')}）\n"
+                    f"{regime.get('advice', '')}"
+                ),
             }
         )
-    else:
-        pick_lines = ["**🎯 今日尾盘 8 条规则精选（过 30 日公告排雷 + CYQ 筹码测算）**"]
-        for i, s in enumerate(stocks[:6], start=1):
-            badge_str = f" `{' '.join(s.get('inst_badges') or [])}`" if s.get("inst_badges") else ""
-            pick_lines.append(
-                f"{i}. **{s['name']} ({s['code']})** `+{s['pct']}%` ¥{s['price']}｜{s['sector']}{badge_str}\n"
-                f"   评分 {s['score']}｜CYQ止盈 **¥{s['chip_pressure']}**｜建议止损 **¥{s['stop_loss']}**｜盈亏比 {s['risk_reward_ratio']}:1"
-            )
-        if not stocks:
-            pick_lines.append("今日无完全满足全部 8 条硬规则与排雷条件的标的，建议空仓观望。")
-        elements.append({"tag": "markdown", "content": "\n".join(pick_lines)})
+        elements.append({"tag": "hr"})
 
-    if intercepted:
-        inter_txt = "、".join([f"{x['name']}({(x.get('warnings') or ['风控'])[0]})" for x in intercepted[:4]])
-        elements.append({"tag": "markdown", "content": f"🛡 **复选风控拦截（{len(intercepted)}只）**：{inter_txt}"})
+        if is_cb:
+            elements.append(
+                {
+                    "tag": "markdown",
+                    "content": "🛑 **已触发大盘冰点熔断**：今日系统强制建议空仓管住手，严禁盲目抄底！",
+                }
+            )
+        else:
+            pick_lines = ["**🎯 今日尾盘 8 条规则精选（过 30 日公告排雷 + CYQ 筹码测算）**"]
+            for i, s in enumerate(stocks[:6], start=1):
+                badge_str = f" `{' '.join(s.get('inst_badges') or [])}`" if s.get("inst_badges") else ""
+                pick_lines.append(
+                    f"{i}. **{s['name']} ({s['code']})** `+{s['pct']}%` ¥{s['price']}｜{s['sector']}{badge_str}\n"
+                    f"   评分 {s['score']}｜CYQ止盈 **¥{s['chip_pressure']}**｜建议止损 **¥{s['stop_loss']}**｜盈亏比 {s['risk_reward_ratio']}:1"
+                )
+            if not stocks:
+                pick_lines.append("今日无完全满足全部 8 条硬规则与排雷条件的标的，建议空仓观望。")
+            elements.append({"tag": "markdown", "content": "\n".join(pick_lines)})
+
+        if intercepted:
+            inter_txt = "、".join([f"{x['name']}({(x.get('warnings') or ['风控'])[0]})" for x in intercepted[:4]])
+            elements.append({"tag": "markdown", "content": f"🛡 **复选风控拦截（{len(intercepted)}只）**：{inter_txt}"})
 
     if articles:
-        elements.append({"tag": "hr"})
-        res_lines = ["**📚 今日三大深度投研核心结论速览**"]
+        if elements:
+            elements.append({"tag": "hr"})
+        res_lines = ["**📚 鲸鱼深度投研 · 30秒核心重点结论**"]
         for item in articles[:3]:
             col_t = item.get("column_title", "投研")
             art = item.get("article") or item
             concs = art.get("key_conclusions") or art.get("highlights") or []
-            top1 = concs[0] if concs else art.get("title", "")
-            res_lines.append(f"• **【{col_t}】** {art.get('title', '')}\n  ↳ {top1}")
+            bullets = "\n".join([f"  ↳ {c}" for c in concs[:3]]) if concs else f"  ↳ {art.get('title', '')}"
+            res_lines.append(f"• **【{col_t}】** {art.get('title', '')}\n{bullets}")
         elements.append({"tag": "markdown", "content": "\n".join(res_lines)})
 
     if broker_alerts:
@@ -201,12 +206,13 @@ def build_feishu_interactive_card(
         }
     )
 
+    header_title = card_title or f"🐳 鲸鱼智投每日选股与深度复盘 ({trade_date})"
     return {
         "msg_type": "interactive",
         "card": {
             "config": {"wide_screen_mode": True},
             "header": {
-                "title": {"tag": "plain_text", "content": f"🐳 鲸鱼智投每日选股与深度复盘 ({trade_date})"},
+                "title": {"tag": "plain_text", "content": header_title},
                 "template": "red" if is_cb else "carmine",
             },
             "elements": elements,
@@ -219,12 +225,21 @@ def sync_daily_to_feishu(
     articles: List[Dict[str, Any]],
     broker_alerts: Optional[List[Dict[str, Any]]] = None,
     trade_date: Optional[str] = None,
+    card_title: Optional[str] = None,
+    include_picks: bool = True,
 ) -> Dict[str, Any]:
     """执行飞书全链路同步（多维表格 Bitable 批量写入 + 飞书群交互卡片推送）"""
     td = trade_date or latest_trading_day()
-    picks_records = build_picks_bitable_records(td, tail_result)
-    research_records = build_research_bitable_records(td, articles)
-    card_payload = build_feishu_interactive_card(td, tail_result, articles, broker_alerts)
+    picks_records = build_picks_bitable_records(td, tail_result) if include_picks else []
+    research_records = build_research_bitable_records(td, articles) if articles else []
+    card_payload = build_feishu_interactive_card(
+        td,
+        tail_result,
+        articles,
+        broker_alerts,
+        card_title=card_title,
+        include_picks=include_picks,
+    )
 
     webhook_url = os.environ.get("WEBHOOK_FEISHU", "").strip()
     webhook_secret = os.environ.get("FEISHU_WEBHOOK_SECRET", "").strip()

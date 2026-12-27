@@ -1,0 +1,27 @@
+name: 📊 飞书多维表格一键自动建表
+
+on:
+  workflow_dispatch:
+
+jobs:
+  init-bitable:
+    runs-on: ubuntu-latest
+    env:
+      FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+      FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+      FEISHU_BITABLE_APP_TOKEN: ${{ secrets.FEISHU_BITABLE_APP_TOKEN }}
+
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安装 httpx
+        run: pip install httpx
+
+      - name: 自动在飞书多维表格创建「选股台账」与「深度复盘库」
+        run: python3 backend/scripts/feishu_bitable_init.py
