@@ -1,3 +1,5 @@
+const config = require('./utils/config');
+
 // 鲸鱼智投 - 全局入口与用户态管理
 App({
   globalData: {
@@ -12,6 +14,13 @@ App({
   },
 
   onLaunch() {
+    if (config.CLOUD_ENV && typeof wx !== 'undefined' && wx.cloud) {
+      try {
+        wx.cloud.init({ env: config.CLOUD_ENV, traceUser: true });
+      } catch (e) {
+        // 忽略低版本基础库异常
+      }
+    }
     try {
       const savedUser = wx.getStorageSync('jy_user');
       const savedToken = wx.getStorageSync('jy_token');

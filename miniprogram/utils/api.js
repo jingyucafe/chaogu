@@ -9,23 +9,37 @@ function request(path, method = 'GET', data = null) {
     headers.Authorization = `Bearer ${app.globalData.token}`;
   }
   return new Promise((resolve, reject) => {
+    const onOk = (res) => {
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        if (app && app.globalData) app.globalData.dataMode = 'live_api';
+        resolve(res.data);
+      } else {
+        reject(new Error((res.data && res.data.detail) || `HTTP ${res.statusCode}`));
+      }
+    };
+
+    if (config.CLOUD_ENV && typeof wx !== 'undefined' && wx.cloud && wx.cloud.callContainer) {
+      wx.cloud.callContainer({
+        config: { env: config.CLOUD_ENV },
+        path,
+        method,
+        data: data || undefined,
+        timeout: config.REQUEST_TIMEOUT,
+        header: Object.assign({ 'X-WX-SERVICE': config.CLOUD_SERVICE || 'jingyu-backend' }, headers),
+        success: onOk,
+        fail: reject,
+      });
+      return;
+    }
+
     wx.request({
       url: `${config.API_BASE}${path}`,
       method,
       data: data || undefined,
       timeout: config.REQUEST_TIMEOUT,
       header: headers,
-      success(res) {
-        if (res.statusCode >= 200 && res.statusCode < 300) {
-          if (app && app.globalData) app.globalData.dataMode = 'live_api';
-          resolve(res.data);
-        } else {
-          reject(new Error((res.data && res.data.detail) || `HTTP ${res.statusCode}`));
-        }
-      },
-      fail(err) {
-        reject(err);
-      },
+      success: onOk,
+      fail: reject,
     });
   });
 }
