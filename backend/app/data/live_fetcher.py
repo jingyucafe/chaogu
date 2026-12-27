@@ -768,6 +768,19 @@ def fetch_lhb_and_ladder(trade_date_compact: Optional[str] = None, penetrate_sea
                 except Exception:
                     pass
 
+    # 聚合一线游资/机构当日「多股作战图谱」
+    youzi_agg: Dict[str, Dict[str, Any]] = {}
+    for item in top_funds:
+        for bs in item.get("buy_top3") or []:
+            tag = bs.get("tag") or ""
+            if not tag or "拉萨" in tag:
+                continue
+            node = youzi_agg.setdefault(tag, {"seat": tag, "stocks": [], "total_net_wan": 0.0})
+            if item["name"] not in node["stocks"]:
+                node["stocks"].append(item["name"])
+            node["total_net_wan"] = round(node["total_net_wan"] + float(bs.get("net_wan") or 0), 1)
+    youzi_map = sorted(youzi_agg.values(), key=lambda x: (-len(x["stocks"]), -x["total_net_wan"]))[:6]
+
     label_names = {2: "二板", 3: "三板", 4: "四板", 5: "五板", 6: "六板", 7: "七板"}
     ladder: List[Dict[str, Any]] = []
     for board in sorted(ladder_map.keys(), reverse=True):
@@ -792,12 +805,67 @@ def fetch_lhb_and_ladder(trade_date_compact: Optional[str] = None, penetrate_sea
         "top_funds": top_funds,
         "ladder": ladder,
         "sector_ranks": sector_ranks,
+        "youzi_map": youzi_map,
     }
 
 
+def fetch_global_assets_board() -> Dict[str, Dict[str, Any]]:
+    """抓取全球核心资产与A股7大宽基全景（美股三大指/中概金龙/恒指/恒生科技/黄金/原油/A股7指数）"""
+    syms = "sh000001,sz399001,sz399006,sh000688,sh000300,sh000852,sz399303,usDJI,usINX,usIXIC,usHXC,hkHSI,hkHSTECH,hf_GC,hf_CL"
+    board: Dict[str, Dict[str, Any]] = {}
+    with _client(timeout=8.0, referer="https://gu.qq.com/") as client:
+        resp = client.get(f"https://qt.gtimg.cn/q={syms}")
+        resp.raise_for_status()
+        for line in resp.text.strip().splitlines():
+            m = re.search(r'v_([^=]+)="([^"]+)"', line)
+            if not m:
+                continue
+            k, val = m.group(1), m.group(2)
+            if k.startswith("hf_"):
+                p = val.split(",")
+                if len(p) >= 14:
+                    board[k] = {"name": p[13], "close": round(_safe_float(p[0]), 2), "pct": round(_safe_float(p[1]), 2), "amt_yi": 0.0}
+            else:
+                p = val.split("~")
+                if len(p) > 37:
+                    amt = round(_safe_float(p[37]) / 1e4, 1) if k.startswith(("sh", "sz")) else 0.0
+                    board[k] = {"name": p[1], "close": round(_safe_float(p[3]), 2), "pct": round(_safe_float(p[32]), 2), "amt_yi": amt}
+    return board
+
+
+def fetch_market_announcements_radar() -> Dict[str, List[Dict[str, str]]]:
+    """抓取最新100条A股公告并自动拆分为「✅ 公告淘金（增持/回购/中标/预增）」与「⛔ 公告避雷（立案/冻结/ST/减持）」"""
+    good_kw = ("中标", "签订", "回购", "增持", "业绩预增", "扭亏", "订单", "投产", "分红")
+    bad_kw = ("立案", "风险警示", "冻结", "查封", "预亏", "减持", "诉讼", "仲裁", "违约", "退市", "处罚", "下修")
+    ann_good: List[Dict[str, str]] = []
+    ann_bad: List[Dict[str, str]] = []
+    seen = set()
+    try:
+        with _client(timeout=8.0, referer="https://data.eastmoney.com/") as client:
+            r = client.get(
+                "https://np-anotice-stock.eastmoney.com/api/security/ann",
+                params={"sr": -1, "page_size": 100, "page_index": 1, "ann_type": "A", "client_source": "web", "f_node": 0, "s_node": 0},
+            )
+            for a in (r.json().get("data") or {}).get("list") or []:
+                title = str(a.get("title") or "").strip()
+                codes = a.get("codes") or [{}]
+                sname = str(codes[0].get("short_name") or "")
+                scode = str(codes[0].get("stock_code") or "")
+                if not title or title[:25] in seen:
+                    continue
+                seen.add(title[:25])
+                if any(k in title for k in bad_kw) and len(ann_bad) < 5:
+                    ann_bad.append({"code": scode, "name": sname, "title": title})
+                elif any(k in title for k in good_kw) and len(ann_good) < 5:
+                    ann_good.append({"code": scode, "name": sname, "title": title})
+    except Exception:
+        pass
+    return {"good": ann_good, "bad": ann_bad}
+
+
 def fetch_global_markets() -> List[Dict[str, Any]]:
-    """抓取隔夜美股三大指数与港股恒生指数真实收盘点位与涨跌幅（腾讯财经）"""
-    url = "https://qt.gtimg.cn/q=usDJI,usINX,usIXIC,hkHSI"
+    """抓取隔夜美股三大指数、中概金龙与港股恒生/恒科真实收盘点位与涨跌幅（腾讯财经）"""
+    url = "https://qt.gtimg.cn/q=usDJI,usINX,usIXIC,usHXC,hkHSI,hkHSTECH"
     with _client(timeout=8.0, referer="https://gu.qq.com/") as client:
         resp = client.get(url)
         resp.raise_for_status()

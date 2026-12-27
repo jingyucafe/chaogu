@@ -6,7 +6,7 @@
       <text>{{article.published_at}} · {{article.reads}}阅读</text>
     </view>
 
-    <!-- 金字塔结构第一层：先看核心重点结论（适用于早读/首席观点/龙虎榜复盘全部栏目） -->
+    <!-- 金字塔第一层：30秒核心重点结论（适用于全部三大栏目） -->
     <view class="highlight-box" wx:if="{{(article.key_conclusions && article.key_conclusions.length > 0) || (article.highlights && article.highlights.length > 0)}}">
       <text class="hl-head">{{article.conclusion_tag || '📌 30秒核心重点结论（先看重点）'}}</text>
       <text class="hl-item" wx:for="{{article.key_conclusions || article.highlights}}" wx:key="*this">{{item}}</text>
@@ -19,15 +19,24 @@
       <view class="div-line"></view>
     </view>
 
-    <!-- 首席观点：硬核盘面量化仪表盘（大小盘剪刀差 + 真实封板/炸板率） -->
-    <view class="hard-grid" wx:if="{{article.hard_metrics && article.hard_metrics.length > 0}}">
-      <view class="hard-box" wx:for="{{article.hard_metrics}}" wx:key="label">
-        <text class="hard-val" style="color:{{item.color}}">{{item.value}}</text>
-        <text class="hard-lbl">{{item.label}}</text>
+    <!-- 1. 财经早读：隔夜全球核心资产全景表 -->
+    <block wx:if="{{article.global_table && article.global_table.length > 0}}">
+      <view class="sec-center-title">🌐 隔夜全球核心资产全景</view>
+      <view class="data-table">
+        <view class="dt-row dt-head">
+          <text class="dt-c1">资产名称</text>
+          <text class="dt-c2">最新点位/价格</text>
+          <text class="dt-c3">涨跌幅</text>
+        </view>
+        <view class="dt-row" wx:for="{{article.global_table}}" wx:key="name">
+          <text class="dt-c1 bold-txt">{{item.name}}</text>
+          <text class="dt-c2">{{item.close}}</text>
+          <text class="dt-c3 {{item.pct >= 0 ? 'text-up' : 'text-down'}} bold-txt">{{item.pct >= 0 ? '+' : ''}}{{item.pct}}%</text>
+        </view>
       </view>
-    </view>
+    </block>
 
-    <!-- 财经早读：热点新闻 → A股细分板块与高低位映射表 -->
+    <!-- 2. 财经早读：热点新闻 → A股细分板块与高低位映射表 -->
     <block wx:if="{{article.news_sector_map && article.news_sector_map.length > 0}}">
       <view class="sec-center-title">🗺 热点新闻 → A股板块映射与高低位预警</view>
       <view class="map-card" wx:for="{{article.news_sector_map}}" wx:key="sector">
@@ -40,7 +49,81 @@
       </view>
     </block>
 
-    <!-- 龙虎榜复盘：一、市场情绪 -->
+    <!-- 3. 财经早读：早间上市公司公告淘金 vs 避雷雷达 -->
+    <block wx:if="{{article.ann_radar && ((article.ann_radar.good && article.ann_radar.good.length > 0) || (article.ann_radar.bad && article.ann_radar.bad.length > 0))}}">
+      <view class="sec-center-title">⚡ 早间公告雷达：淘金榜 vs 避雷榜</view>
+      <view class="radar-box radar-good" wx:if="{{article.ann_radar.good && article.ann_radar.good.length > 0}}">
+        <text class="radar-head" style="color:#059669">✅ 公告淘金（增持 / 回购 / 大单 / 投产）</text>
+        <text class="radar-item" wx:for="{{article.ann_radar.good}}" wx:key="title">• {{item.name}}({{item.code}})：{{item.title}}</text>
+      </view>
+      <view class="radar-box radar-bad" wx:if="{{article.ann_radar.bad && article.ann_radar.bad.length > 0}}">
+        <text class="radar-head" style="color:#DC2626">⛔ 公告避雷（立案 / 冻结 / ST风险 / 减持）</text>
+        <text class="radar-item" wx:for="{{article.ann_radar.bad}}" wx:key="title">• {{item.name}}({{item.code}})：{{item.title}}</text>
+      </view>
+    </block>
+
+    <!-- 4. 首席观点：硬核盘面量化仪表盘 -->
+    <view class="hard-grid" wx:if="{{article.hard_metrics && article.hard_metrics.length > 0}}">
+      <view class="hard-box" wx:for="{{article.hard_metrics}}" wx:key="label">
+        <text class="hard-val" style="color:{{item.color}}">{{item.value}}</text>
+        <text class="hard-lbl">{{item.label}}</text>
+      </view>
+    </view>
+
+    <!-- 5. 首席观点：A股7大宽基指数收盘全景表 -->
+    <block wx:if="{{article.index_table && article.index_table.length > 0}}">
+      <view class="sec-center-title">📈 核心宽基指数收盘与成交全景</view>
+      <view class="data-table">
+        <view class="dt-row dt-head">
+          <text class="dt-c1">指数名称</text>
+          <text class="dt-c2">收盘点位</text>
+          <text class="dt-c3">涨跌幅</text>
+          <text class="dt-c3">成交(亿)</text>
+        </view>
+        <view class="dt-row" wx:for="{{article.index_table}}" wx:key="name">
+          <text class="dt-c1 bold-txt">{{item.name}}</text>
+          <text class="dt-c2">{{item.close}}</text>
+          <text class="dt-c3 {{item.pct >= 0 ? 'text-up' : 'text-down'}} bold-txt">{{item.pct >= 0 ? '+' : ''}}{{item.pct}}%</text>
+          <text class="dt-c3">{{item.amt_yi || '--'}}</text>
+        </view>
+      </view>
+    </block>
+
+    <!-- 6. 首席观点：行业资金强弱双边对照表 -->
+    <block wx:if="{{article.sector_flow_table && article.sector_flow_table.top && article.sector_flow_table.top.length > 0}}">
+      <view class="sec-center-title">🔥 49行业强弱真相：抗跌吸金 vs 暴跌失血</view>
+      <view class="dual-sec-grid">
+        <view class="dual-sec-col dual-top">
+          <text class="dual-head text-up">🟢 逆势抗跌 / 领涨 TOP5</text>
+          <view class="dual-row" wx:for="{{article.sector_flow_table.top}}" wx:key="name">
+            <text class="bold-txt">{{item.name}}</text>
+            <text class="{{item.pct >= 0 ? 'text-up' : 'text-down'}} bold-txt">{{item.pct >= 0 ? '+' : ''}}{{item.pct}}%</text>
+          </view>
+        </view>
+        <view class="dual-sec-col dual-bot">
+          <text class="dual-head text-down">🔴 暴跌失血 / 领跌 TOP5</text>
+          <view class="dual-row" wx:for="{{article.sector_flow_table.bottom}}" wx:key="name">
+            <text class="bold-txt">{{item.name}}</text>
+            <text class="text-down bold-txt">{{item.pct}}%</text>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 7. 龙虎榜复盘：情绪周期精准定位条 -->
+    <view class="cycle-box" wx:if="{{article.emotion_cycle}}">
+      <text class="cycle-title">🧭 市场情绪周期精准定位：{{article.emotion_cycle.current}}</text>
+      <view class="cycle-track">
+        <text
+          class="cycle-step {{item === article.emotion_cycle.current ? 'cycle-active' : ''}}"
+          wx:for="{{article.emotion_cycle.stages}}"
+          wx:key="*this"
+        >{{item}}</text>
+      </view>
+      <text class="cycle-note">{{article.emotion_cycle.note}}</text>
+    </view>
+
+    <!-- 8. 龙虎榜复盘：一、市场情绪 -->
     <block wx:if="{{article.market_sentiment}}">
       <view class="sec-center-title">一、市场情绪与真实封板率</view>
       <view class="sent-grid">
@@ -60,9 +143,21 @@
       <text class="rd-para">{{article.market_sentiment.summary}}</text>
     </block>
 
-    <!-- 龙虎榜复盘：二、资金聚焦（Top 8 席位穿透，点击直达K线诊断） -->
+    <!-- 9. 龙虎榜复盘：一线游资/机构当日多股作战图谱 -->
+    <block wx:if="{{article.youzi_map && article.youzi_map.length > 0}}">
+      <view class="sec-center-title">🎯 一线游资 & 机构当日多股作战图谱</view>
+      <view class="youzi-card" wx:for="{{article.youzi_map}}" wx:key="seat">
+        <view class="flex-between">
+          <text class="bold-txt" style="font-size:25rpx">{{item.seat}}</text>
+          <text class="text-up bold-txt" style="font-size:24rpx">净买 {{item.total_net_wan}}万</text>
+        </view>
+        <text class="youzi-stocks">主攻标的：{{item.stocks_text || item.stocks}}</text>
+      </view>
+    </block>
+
+    <!-- 10. 龙虎榜复盘：二、买卖前五双边席位穿透 -->
     <block wx:if="{{article.top_funds && article.top_funds.length > 0}}">
-      <view class="sec-center-title">二、龙虎榜买卖前五席位穿透（点击诊股）</view>
+      <view class="sec-center-title">二、龙虎榜买卖前五双边席位穿透（点击诊股）</view>
       <view
         class="fund-card"
         wx:for="{{article.top_funds}}"
@@ -80,14 +175,17 @@
         </view>
         <view class="buy-seat-list" wx:if="{{item.buy_top3 && item.buy_top3.length > 0}}">
           <text class="buy-seat-item" wx:for="{{item.buy_top3}}" wx:for-item="bs" wx:key="dept">
-            买：{{bs.tag || bs.dept}}（{{bs.net_wan >= 0 ? '+' : ''}}{{bs.net_wan}}万）
+            <text class="text-up bold-txt">[买]</text> {{bs.tag || bs.dept}}（{{bs.net_wan >= 0 ? '+' : ''}}{{bs.net_wan}}万）
+          </text>
+          <text class="buy-seat-item" wx:for="{{item.sell_top2}}" wx:for-item="ss" wx:key="dept">
+            <text class="text-down bold-txt">[卖]</text> {{ss.tag || ss.dept}}（{{ss.net_wan}}万）
           </text>
         </view>
         <text class="fund-reason">{{item.reason}}</text>
       </view>
     </block>
 
-    <!-- 龙虎榜复盘：三、连板天梯表 -->
+    <!-- 11. 龙虎榜复盘：三、连板天梯 + 涨停封单成色明细表 -->
     <block wx:if="{{article.ladder && article.ladder.length > 0}}">
       <view class="sec-center-title">三、个股高度（连板天梯）</view>
       <view class="ladder-table">
@@ -98,12 +196,29 @@
       </view>
     </block>
 
-    <!-- 龙虎榜复盘：热门涨停板块梯队标签 -->
+    <block wx:if="{{article.zt_table && article.zt_table.length > 0}}">
+      <view class="sec-center-title">📋 核心涨停封单成色明细（封单 / 炸板 / 首封）</view>
+      <view class="data-table">
+        <view class="dt-row dt-head">
+          <text class="dt-c1">个股(连板)</text>
+          <text class="dt-c2">行业</text>
+          <text class="dt-c3">封单(万)</text>
+          <text class="dt-c3">炸板</text>
+        </view>
+        <view class="dt-row" wx:for="{{article.zt_table}}" wx:key="code" data-code="{{item.code}}" bindtap="goStock">
+          <text class="dt-c1 bold-txt">{{item.name}}({{item.boards}}板)</text>
+          <text class="dt-c2">{{item.sector}}</text>
+          <text class="dt-c3 text-up bold-txt">{{item.seal_wan}}</text>
+          <text class="dt-c3 {{item.broken_times >= 2 ? 'text-down bold-txt' : ''}}">{{item.broken_times}}次</text>
+        </view>
+      </view>
+    </block>
+
     <view class="sec-rank-wrap" wx:if="{{article.sector_ranks && article.sector_ranks.length > 0}}">
       <text class="sec-rank-pill" wx:for="{{article.sector_ranks}}" wx:key="sector">{{item.sector}} · {{item.count}}家涨停</text>
     </view>
 
-    <!-- 通用结构化深度分节（财经早读 / 首席观点 / 龙虎榜策略推演） -->
+    <!-- 12. 通用结构化深度正文分节 -->
     <block wx:if="{{article.sections && article.sections.length > 0}}">
       <view class="sec-block" wx:for="{{article.sections}}" wx:key="tag">
         <view class="sec-pill-wrap">
@@ -113,7 +228,19 @@
       </view>
     </block>
 
-    <!-- 新股申购（财经早读） -->
+    <!-- 13. 首席观点：三类账户次日实战操作剧本表 -->
+    <block wx:if="{{article.action_playbook && article.action_playbook.length > 0}}">
+      <view class="sec-center-title">🎯 三类账户次日实战操作剧本</view>
+      <view class="play-card" wx:for="{{article.action_playbook}}" wx:key="account">
+        <view class="flex-between">
+          <text class="bold-txt" style="font-size:25rpx">{{item.account}}</text>
+          <text class="play-stance">{{item.stance}}</text>
+        </view>
+        <text class="play-act">{{item.action}}</text>
+      </view>
+    </block>
+
+    <!-- 14. 新股申购（财经早读） -->
     <view class="ipo-box" wx:if="{{article.ipo}}">
       <view class="sec-center-title">附：新股与可转债申购日历</view>
       <text class="ipo-line">新股(含北交所)：{{article.ipo.new_stocks}}</text>

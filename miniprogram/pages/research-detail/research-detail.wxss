@@ -337,3 +337,199 @@
   color: #6B7280;
   line-height: 1.65;
 }
+
+.bold-txt {
+  font-weight: 700;
+}
+
+.data-table {
+  border: 1rpx solid #E2E8F0;
+  border-radius: 16rpx;
+  overflow: hidden;
+  margin-bottom: 20rpx;
+  background: #FFFFFF;
+}
+
+.dt-row {
+  display: flex;
+  align-items: center;
+  padding: 14rpx 16rpx;
+  border-top: 1rpx solid #F1F5F9;
+  font-size: 23rpx;
+  color: #1F2430;
+}
+
+.dt-head {
+  background: #F8FAFC;
+  border-top: none;
+  font-size: 21rpx;
+  font-weight: 700;
+  color: #64748B;
+}
+
+.dt-c1 {
+  flex: 1.4;
+}
+
+.dt-c2 {
+  flex: 1;
+  text-align: right;
+}
+
+.dt-c3 {
+  flex: 0.9;
+  text-align: right;
+}
+
+.radar-box {
+  border-radius: 16rpx;
+  padding: 18rpx 20rpx;
+  margin-bottom: 14rpx;
+}
+
+.radar-good {
+  background: #ECFDF5;
+  border: 1rpx solid #A7F3D0;
+}
+
+.radar-bad {
+  background: #FEF2F2;
+  border: 1rpx solid #FECACA;
+}
+
+.radar-head {
+  display: block;
+  font-size: 24rpx;
+  font-weight: 800;
+  margin-bottom: 10rpx;
+}
+
+.radar-item {
+  display: block;
+  font-size: 22rpx;
+  color: #374151;
+  line-height: 1.6;
+  margin-bottom: 6rpx;
+}
+
+.dual-sec-grid {
+  display: flex;
+  gap: 12rpx;
+  margin-bottom: 20rpx;
+}
+
+.dual-sec-col {
+  flex: 1;
+  border-radius: 16rpx;
+  padding: 16rpx 14rpx;
+}
+
+.dual-top {
+  background: #FFF9F8;
+  border: 1rpx solid #FECACA;
+}
+
+.dual-bot {
+  background: #F0FDF4;
+  border: 1rpx solid #BBF7D0;
+}
+
+.dual-head {
+  display: block;
+  font-size: 22rpx;
+  font-weight: 800;
+  margin-bottom: 10rpx;
+}
+
+.dual-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 22rpx;
+  padding: 6rpx 0;
+  border-top: 1rpx dashed rgba(0, 0, 0, 0.06);
+}
+
+.cycle-box {
+  background: #FFF7ED;
+  border: 1rpx solid #FDBA74;
+  border-radius: 16rpx;
+  padding: 18rpx 20rpx;
+  margin: 14rpx 0 20rpx;
+}
+
+.cycle-title {
+  display: block;
+  font-size: 25rpx;
+  font-weight: 800;
+  color: #9A3412;
+  margin-bottom: 12rpx;
+}
+
+.cycle-track {
+  display: flex;
+  gap: 8rpx;
+  margin-bottom: 10rpx;
+}
+
+.cycle-step {
+  flex: 1;
+  text-align: center;
+  font-size: 20rpx;
+  padding: 8rpx 4rpx;
+  border-radius: 10rpx;
+  background: #FFFFFF;
+  color: #64748B;
+}
+
+.cycle-active {
+  background: #EA580C;
+  color: #FFFFFF;
+  font-weight: 800;
+}
+
+.cycle-note {
+  display: block;
+  font-size: 22rpx;
+  color: #7C2D12;
+  line-height: 1.55;
+}
+
+.youzi-card {
+  background: #FFFBEB;
+  border: 1rpx solid #FDE68A;
+  border-radius: 14rpx;
+  padding: 16rpx 18rpx;
+  margin-bottom: 12rpx;
+}
+
+.youzi-stocks {
+  display: block;
+  font-size: 22rpx;
+  color: #78350F;
+  margin-top: 6rpx;
+}
+
+.play-card {
+  background: #F8FAFC;
+  border-left: 6rpx solid #0284C7;
+  border-radius: 14rpx;
+  padding: 16rpx 18rpx;
+  margin-bottom: 14rpx;
+}
+
+.play-stance {
+  font-size: 20rpx;
+  font-weight: 700;
+  background: #E0F2FE;
+  color: #0369A1;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+}
+
+.play-act {
+  display: block;
+  font-size: 23rpx;
+  color: #334155;
+  line-height: 1.65;
+  margin-top: 8rpx;
+}

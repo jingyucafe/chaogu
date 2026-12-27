@@ -211,6 +211,22 @@ def generate_daily_morning_brief() -> Dict[str, Any]:
     title = f"财经早读/{now.year}年{now.month}月{now.day}日{_weekday_cn(now)}"
     published_at = now.strftime("%m-%d %H:%M")
 
+    # 实时抓取全球资产全景表 + 上市公司最新公告淘金/避雷雷达
+    global_table: List[Dict[str, Any]] = []
+    ann_radar: Dict[str, List[Dict[str, str]]] = {"good": [], "bad": []}
+    if os.environ.get("DISABLE_LIVE_FETCH", "0") != "1":
+        try:
+            gb = live_fetcher.fetch_global_assets_board()
+            for sym in ("usDJI", "usINX", "usIXIC", "usHXC", "hkHSI", "hkHSTECH", "hf_GC", "hf_CL"):
+                if sym in gb:
+                    global_table.append(gb[sym])
+        except Exception:
+            pass
+        try:
+            ann_radar = live_fetcher.fetch_market_announcements_radar()
+        except Exception:
+            pass
+
     payload = {
         "id": article_id,
         "title": title,
@@ -219,9 +235,11 @@ def generate_daily_morning_brief() -> Dict[str, Any]:
         "conclusion_tag": "📌 30秒盘前重点结论（先看重点）",
         "highlights": key_conclusions,
         "key_conclusions": key_conclusions,
+        "global_table": global_table,
         "news_sector_map": news_sector_map,
+        "ann_radar": ann_radar,
         "sections": [
-            {"tag": "1.热点聚焦（早间重磅电报）", "items": [f"{i+1}）{t}" for i, t in enumerate(focus_items or ["关注市场最新热点催化与资金流向变化。"])]},
+            {"tag": "1.热点聚焦（早间重磅电报 + 一线点评）", "items": [f"{i+1}）{t}" for i, t in enumerate(focus_items or ["关注市场最新热点催化与资金流向变化。"])]},
             {"tag": "2.环球市场（隔夜真实点位与映射）", "items": [f"{i+1}）{t}" for i, t in enumerate(global_items)]},
             {"tag": "3.宏观经济与金融政策", "items": [f"{i+1}）{t}" for i, t in enumerate(macro_items or ["关注央行公开市场流动性操作与部委稳增长配套政策。"])]},
             {"tag": "4.产业观察与A股核心链条", "items": [f"{i+1}）{t}" for i, t in enumerate(industry_items or ["关注AI算力、人形机器人、商业航天与稀土永磁等核心赛道催化。"])]},
@@ -331,6 +349,19 @@ def generate_daily_chief_insight(tail_summary: Optional[Dict[str, Any]] = None) 
     title = f"{int(anchor_iso[5:7])}月{int(anchor_iso[8:10])}日首席观点：大小盘剪刀差{spread:+.2f}%、炸板率{broken}%，弃微盘抱团中盘真主线"
     published_at = f"{anchor_iso[5:]} 16:25"
 
+    index_table: List[Dict[str, Any]] = []
+    for nm, iv in (emo.get("indices") or {}).items():
+        index_table.append({"name": nm, "close": iv.get("close", 0), "pct": iv.get("pct", 0)})
+    sector_flow_table = {
+        "top": [{"name": s["name"], "pct": s["pct"], "lead": s.get("lead_stock", "")} for s in sorted_sec[:5]],
+        "bottom": [{"name": s["name"], "pct": s["pct"], "lead": s.get("lead_stock", "")} for s in sorted_sec[-5:][::-1]],
+    }
+    action_playbook = [
+        {"account": "空仓 / 轻仓 (<20%)", "stance": "耐心等买点", "action": f"早盘绝不追高开加速股，紧盯尾盘14:30在「{top_sec_list[0].split('(')[0]}」等主线中筛选50~200亿中盘低位共振股，首仓≤20%。"},
+        {"account": "中仓位 (30%~50%)", "stance": "去弱留强", "action": "次日早盘冲高接近个股CYQ压力峰先止盈一半锁定利润；对逆势破5日线的弱势跟风股果断止损换仓，不恋战。"},
+        {"account": "重仓 / 套牢 (>70%)", "stance": "借反抽减负", "action": f"当前大小盘剪刀差{spread:+.2f}%、炸板率{broken}%，切忌向下补仓摊低成本！利用次日早盘脉冲把仓位降回50%以下保住主动权。"},
+    ]
+
     payload = {
         "id": article_id,
         "title": title,
@@ -340,6 +371,9 @@ def generate_daily_chief_insight(tail_summary: Optional[Dict[str, Any]] = None) 
         "highlights": key_conclusions,
         "key_conclusions": key_conclusions,
         "hard_metrics": hard_metrics,
+        "index_table": index_table,
+        "sector_flow_table": sector_flow_table,
+        "action_playbook": action_playbook,
         "sections": [
             {"tag": "1.大小盘风格剪刀差与炸板率硬拆解", "items": sec1_items},
             {"tag": "2.逆势领涨TOP5主线与失血雷区", "items": sec2_items},
@@ -355,7 +389,7 @@ def generate_daily_chief_insight(tail_summary: Optional[Dict[str, Any]] = None) 
 
 
 def generate_daily_lhb_review() -> Dict[str, Any]:
-    """17:30 自动抓取真实龙虎榜 Top 8 + 营业部席位穿透（机构净买/知名游资/拉萨散户接盘预警）+ 真实炸板率"""
+    """17:30 自动抓取真实龙虎榜 Top 8 + 营业部席位穿透（机构净买/知名游资/拉萨散户接盘预警）+ 情绪周期 + 游资作战图谱"""
     now = live_fetcher.shanghai_now()
     anchor_iso = latest_trading_day(now.date())
     compact = anchor_iso.replace("-", "")
@@ -371,7 +405,7 @@ def generate_daily_lhb_review() -> Dict[str, Any]:
     amt_show = total_amt if total_amt > 0.1 else 1.23
 
     emo = {"zt_count": 24, "zb_count": 15, "seal_rate": 61.5, "broken_rate": 38.5, "style_spread": 1.98}
-    lhb_data: Dict[str, Any] = {"top_funds": [], "ladder": [], "sector_ranks": [], "limit_up_count": 24}
+    lhb_data: Dict[str, Any] = {"top_funds": [], "ladder": [], "sector_ranks": [], "youzi_map": [], "limit_up_count": 24}
 
     if os.environ.get("DISABLE_LIVE_FETCH", "0") != "1":
         try:
@@ -405,6 +439,7 @@ def generate_daily_lhb_review() -> Dict[str, Any]:
         {"sector": "人形机器人", "count": 5},
         {"sector": "稀土永磁", "count": 4},
     ]
+    youzi_map = lhb_data.get("youzi_map") or []
 
     # 穿透总结：找出真机构大买股、机构砸盘股、拉萨散户接盘股！
     inst_buy_stars = [f for f in top_funds if float(f.get("inst_net_wan") or 0) >= 2000]
@@ -418,10 +453,30 @@ def generate_daily_lhb_review() -> Dict[str, Any]:
     zt_num = lhb_data.get("limit_up_count") or emo["zt_count"]
     highest_tier = ladder[0] if ladder else {"level": "四板", "stocks": ["空间龙头"]}
 
+    # 6阶段情绪周期精准定位
+    if zt_num < 25 and emo["broken_rate"] >= 35:
+        cycle_stage = "分歧退潮"
+        cycle_note = "微盘与高位后排剧烈出清，距离短线冰点反抽节点仅一步之遥，严禁接力烂板，只看机构真净买活口。"
+    elif zt_num >= 60 and emo["seal_rate"] >= 72:
+        cycle_stage = "主升发酵"
+        cycle_note = "封板率高且连板梯队完整，赚钱效应正向扩散，优先顺势做主线前排核心。"
+    elif zt_num >= 80:
+        cycle_stage = "情绪高潮"
+        cycle_note = "全场一致高潮后次日必现分化淘汰赛，切忌早盘接力缩量加速后排。"
+    else:
+        cycle_stage = "震荡分歧"
+        cycle_note = "资金围绕核心主线高低切换，适合回踩低吸中盘趋势中军。"
+
+    emotion_cycle = {
+        "stages": ["冰点试错", "启动破冰", "主升发酵", "情绪高潮", "分歧退潮"],
+        "current": cycle_stage,
+        "note": cycle_note,
+    }
+
     key_conclusions = [
         f"【席位穿透·真机构主攻】剔除表面总榜水分，今日获机构专用席位真金白银净买入居前的是：{inst_star_txt}，且同步获一线游资共振。",
         f"【席位避坑·谨防表面净买陷阱】机构逢高派发警示：{dump_txt}；拉萨散户接盘预警：{lasa_txt}——千万不要只看总净买入额为正就无脑追！",
-        f"【真实封板率与高度】全市场涨停 {zt_num} 家、炸板 {emo['zb_count']} 家（封板率 {emo['seal_rate']}% / 炸板率 {emo['broken_rate']}%），最高连板打开至「{highest_tier['level']}（{'、'.join(highest_tier['stocks'][:3])}）」。",
+        f"【情绪周期 · {cycle_stage}】全市场涨停 {zt_num} 家、炸板 {emo['zb_count']} 家（封板率 {emo['seal_rate']}% / 炸板率 {emo['broken_rate']}%），最高连板打开至「{highest_tier['level']}（{'、'.join(highest_tier['stocks'][:3])}）」。",
         f"【量化反哺联动】仅将「机构真净买 + 无拉萨扎堆预警」的核心标的与 3 板以上主线板块写入选股加分库，次日 14:30 尾盘自动点亮金标。",
     ]
 
@@ -456,6 +511,7 @@ def generate_daily_lhb_review() -> Dict[str, Any]:
         "conclusion_tag": "📌 龙虎榜席位穿透核心结论（先看真主力与避坑）",
         "highlights": key_conclusions,
         "key_conclusions": key_conclusions,
+        "emotion_cycle": emotion_cycle,
         "market_sentiment": {
             "turnover": f"{amt_show}万亿",
             "turnover_diff": f"封板率 {emo['seal_rate']}%",
@@ -466,6 +522,7 @@ def generate_daily_lhb_review() -> Dict[str, Any]:
             "promotion_rate": f"最高{highest_tier['level']}",
             "summary": f"今日全市场涨停 {zt_num} 家、炸板 {emo['zb_count']} 家（真实封板率 {emo['seal_rate']}%，炸板率 {emo['broken_rate']}%），大小盘剪刀差 {emo['style_spread']:+.2f}%。通过穿透买卖前五营业部，已为您清晰拆出真机构抢筹标的与机构派发/拉萨散户接盘雷区。",
         },
+        "youzi_map": youzi_map,
         "top_funds": top_funds[:8],
         "ladder": ladder[:5],
         "sector_ranks": sector_ranks,
@@ -476,7 +533,6 @@ def generate_daily_lhb_review() -> Dict[str, Any]:
     save_research_article(article_id, "lhb", anchor_iso, title, published_at, payload, data_source=source)
     from app.strategies.institutional_boost import save_lhb_signals_batch
 
-    # 只把非拉萨接盘陷阱且非机构大举砸盘的优质标的写入反哺库！
     clean_funds = [f for f in top_funds[:8] if int(f.get("lasa_buy_count") or 0) < 2 and float(f.get("inst_net_wan") or 0) > -1500]
     save_lhb_signals_batch(anchor_iso, clean_funds, ladder[:5])
     record_job_run("lhb_review", "ok", source, f"生成席位穿透版《{title}》，穿透{len(top_funds[:8])}只席位")
