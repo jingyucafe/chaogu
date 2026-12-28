@@ -277,8 +277,8 @@ Page({
 
   openAbout() {
     wx.showModal({
-      title: '关于鲸鱼智投',
-      content: '鲸鱼智投是一套面向个人及多用户的模块化 A 股量化选股与投研分析小程序框架，内置尾盘海选4条+复选4条选股引擎、十全十美/趋势王指标及三大投研专栏。',
+      title: '关于鲸鱼量化笔记与免责声明',
+      content: '鲸鱼量化笔记是一款面向个人学习的技术指标计算与公开市场数据复盘记录工具，提供量化条件筛选公式、CYQ 筹码分布算法与历史复盘笔记功能。本工具不提供任何证券投资咨询、荐股或买卖建议，请自主决策、理性研究。',
       showCancel: false,
     });
   },
@@ -286,8 +286,8 @@ Page({
   openSettings() {
     const app = getApp();
     wx.showModal({
-      title: '系统设置',
-      content: `当前模式：${app.globalData.dataMode === 'live_api' ? 'FastAPI 真后端模式' : '内置离线量化引擎'}\n如需切换真行情后端地址，请在 miniprogram/utils/config.js 修改 API_BASE。`,
+      title: '数据模式说明',
+      content: `当前模式：${app.globalData.dataMode === 'live_api' ? '已连接远程数据服务' : '内置离线公式计算引擎'}\n本工具所有计算公式均可在离线状态下独立演练，公开数据仅作学习研究参考。`,
       showCancel: false,
     });
   },

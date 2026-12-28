@@ -6,7 +6,12 @@ Page({
     tradingSessionLabel: '',
     tail: { win_rate: 83.33, max_gain: 3.23 },
     early: { win_rate: 100.0, max_gain: 5.42 },
-    newsChannels: ['7x24', '财经', '公司', '基金'],
+    newsChannels: [
+      { key: '7x24', label: '盘面备忘' },
+      { key: '财经', label: '宏观' },
+      { key: '公司', label: '公司公告' },
+      { key: '基金', label: '行业观察' },
+    ],
     activeChannel: '7x24',
     newsList: [],
     displayedNews: [],

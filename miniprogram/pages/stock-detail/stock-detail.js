@@ -39,10 +39,10 @@ Page({
     const app = getApp();
     const diag = this.data.diag;
     if (!diag) return;
-    wx.showLoading({ title: '记入模拟持仓...' });
+    wx.showLoading({ title: '记入研究账本...' });
     try {
       if (app && !app.globalData.token) {
-        const loginRes = await api.login('鲸鱼策略师');
+        const loginRes = await api.login('量化研究者');
         if (loginRes && loginRes.user) {
           app.setLogin(loginRes.user, loginRes.token);
         }
@@ -55,9 +55,9 @@ Page({
         shares: 1000,
         stop_loss: diag.review.stop_loss,
         target_pressure: diag.review.chip_pressure,
-        note: `尾盘8条体检${diag.review.score}分记入`,
+        note: `8条因子评分${diag.review.score}分记录`,
       });
-      wx.showToast({ title: (res && res.message) || '已记入模拟持仓', icon: 'success' });
+      wx.showToast({ title: (res && res.message) || '已加入研究账本', icon: 'success' });
     } finally {
       wx.hideLoading();
     }

@@ -16,14 +16,14 @@
         <view class="wl-btn {{inWatchlist ? 'wl-btn-active' : ''}}" bindtap="toggleWatchlist">
           {{inWatchlist ? '★ 已加自选' : '☆ 加自选'}}
         </view>
-        <view class="paper-btn" bindtap="addPaperPosition">💼 模拟买入</view>
+        <view class="paper-btn" bindtap="addPaperPosition">📝 加入研究账本</view>
       </view>
     </view>
 
     <view class="price-row">
       <text class="big-price {{diag.stock.pct>=0?'text-up':'text-down'}}">{{diag.stock.price}}</text>
       <text class="big-pct {{diag.stock.pct>=0?'text-up':'text-down'}}">{{diag.stock.pct>=0?'+':''}}{{diag.stock.pct}}%</text>
-      <view class="score-pill">综合体检 {{diag.review.score}} 分</view>
+      <view class="score-pill">因子匹配 {{diag.review.score}} 分</view>
     </view>
 
     <view class="kv-grid">
@@ -47,14 +47,14 @@
   </view>
 
   <view class="page-pad">
-    <!-- 指标切换：十全十美 vs 趋势王 -->
+    <!-- 指标切换：十全十美 vs 趋势通道 -->
     <view class="card chart-card">
       <view class="mode-tabs">
         <view class="mode-tab {{mode==='shiquanshimei'?'mode-active':''}}" data-mode="shiquanshimei" bindtap="switchMode">
           十全十美指标
         </view>
         <view class="mode-tab {{mode==='qushiwang'?'mode-active':''}}" data-mode="qushiwang" bindtap="switchMode">
-          趋势王主升通道
+          多周期趋势通道
         </view>
       </view>
 
@@ -68,7 +68,7 @@
         <text class="sig-desc">快线 {{diag.qushiwang.current.fast}} / 慢线 {{diag.qushiwang.current.slow}} · 上轨 {{diag.qushiwang.current.upper}}</text>
       </view>
 
-      <!-- 原生 Canvas K 线叠加图（v3.0 支持手指拖动十字线查价 + 右侧 CYQ 筹码峰） -->
+      <!-- 原生 Canvas K 线叠加图（支持手指拖动十字线查价 + 右侧 CYQ 筹码峰） -->
       <kline-chart
         klines="{{diag.klines}}"
         sqsmSeries="{{diag.shiquanshimei.series}}"
@@ -80,19 +80,19 @@
       />
     </view>
 
-    <!-- 复选 5 维实战体检报告（原4条 + CYQ筹码 + 30日公告排雷） -->
+    <!-- 复检 5 维条件体检报告 -->
     <view class="card">
-      <view class="sec-head">🛡 复选 5 维实战防坑体检</view>
+      <view class="sec-head">🛡 5 维量化因子检查明细</view>
       <view class="dim-item" wx:for="{{diag.review.dimensions}}" wx:key="key">
         <view class="flex-between">
           <text class="dim-title">{{item.title}}</text>
-          <text class="dim-status {{item.passed ? 'st-ok' : 'st-warn'}}">{{item.passed ? '✔ 通过' : '⚠ 预警'}}</text>
+          <text class="dim-status {{item.passed ? 'st-ok' : 'st-warn'}}">{{item.passed ? '✔ 达标' : '⚠ 提示'}}</text>
         </view>
         <text class="dim-detail">{{item.detail}}</text>
       </view>
     </view>
 
-    <!-- 2.0 新增：CYQ 真实筹码分布概览 -->
+    <!-- CYQ 筹码分布概览 -->
     <view class="card" wx:if="{{diag.cyq}}">
       <view class="sec-head">🧱 CYQ 筹码分布（换手衰减模型）</view>
       <view class="kv-grid" style="background:#FFF9F8">
@@ -115,27 +115,27 @@
       </view>
     </view>
 
-    <!-- 2.0 新增：AI 多空辩论终审决策卡 -->
+    <!-- 多维正反面因子分析卡 -->
     <view class="card" wx:if="{{diag.ai_debate}}">
       <view class="flex-between" style="margin-bottom:14rpx">
-        <text class="sec-head" style="margin-bottom:0">🤖 AI 多空辩论终审</text>
+        <text class="sec-head" style="margin-bottom:0">📊 多维正反面因子对比</text>
         <text class="pill-tag" style="color:#FFFFFF;background:{{diag.ai_debate.verdict_color}}">{{diag.ai_debate.verdict}} · {{diag.ai_debate.confidence}}分</text>
       </view>
       <view style="background:#FEF2F2;border-radius:14rpx;padding:16rpx;margin-bottom:12rpx">
-        <text style="display:block;font-size:24rpx;font-weight:700;color:#DC2626;margin-bottom:6rpx">🐂 多头核心逻辑</text>
+        <text style="display:block;font-size:24rpx;font-weight:700;color:#DC2626;margin-bottom:6rpx">➕ 正向技术因子</text>
         <text wx:for="{{diag.ai_debate.bull_points}}" wx:key="*this" style="display:block;font-size:22rpx;color:#374151;line-height:1.55;margin-bottom:4rpx">• {{item}}</text>
       </view>
       <view style="background:#ECFDF5;border-radius:14rpx;padding:16rpx;margin-bottom:12rpx">
-        <text style="display:block;font-size:24rpx;font-weight:700;color:#059669;margin-bottom:6rpx">🐻 空头挑刺风控</text>
+        <text style="display:block;font-size:24rpx;font-weight:700;color:#059669;margin-bottom:6rpx">➖ 风险提示因子</text>
         <text wx:for="{{diag.ai_debate.bear_points}}" wx:key="*this" style="display:block;font-size:22rpx;color:#374151;line-height:1.55;margin-bottom:4rpx">• {{item}}</text>
       </view>
       <view style="background:#F8FAFC;border-radius:14rpx;padding:16rpx;font-size:22rpx;color:#1F2430;line-height:1.6">
-        <text style="font-weight:700">📋 决策仪表盘：</text>{{diag.ai_debate.dashboard.action_plan}}
+        <text style="font-weight:700">📋 综合研究摘要：</text>{{diag.ai_debate.dashboard.action_plan}}
       </view>
     </view>
 
     <view class="disclaimer">
-      风险提示：以上 K 线信号、CYQ筹码压力位、多空辩论与建议止损价均由量化模型自动测算，仅供学习复盘参考，不构成买卖建议。
+      免责声明：以上 K 线指标、CYQ 筹码分布、多维因子对比与历史支撑参考均由公式自动测算，仅供学习复盘参考，不构成任何投资或买卖建议。
     </view>
   </view>
 </view>

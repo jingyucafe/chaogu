@@ -4,8 +4,8 @@ Page({
   data: {
     indicatorKey: 'shiquanshimei',
     overview: {
-      title: '十全十美',
-      slogan: '红色关注 · 紫色减仓 · 黄色离场 · 一目了然',
+      title: '十全十美指标',
+      slogan: '红色强势区 · 紫色震荡区 · 黄色观察区 · 一目了然',
       hot_stocks: [],
       guide: [],
     },

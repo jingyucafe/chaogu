@@ -1,35 +1,33 @@
 <view class="profile-page">
   <view class="hero-bg profile-hero">
     <view class="brand-header">
-      <text class="brand-title">鲸鱼智投</text>
-      <text class="brand-slogan">专业投研 · 聚焦价值 · 策略优良</text>
+      <text class="brand-title">鲸鱼量化笔记</text>
+      <text class="brand-slogan">公开数据指标学习 · 量化模型笔记</text>
     </view>
 
-    <!-- 登录/用户信息区 -->
+    <!-- 登录/用户信息区（仅用于云端同步个人笔记，不强制登录） -->
     <view class="user-row" bindtap="handleAuth">
       <view class="avatar">🐳</view>
       <view class="user-info">
         <view class="user-name-row">
-          <text class="user-name">{{user ? user.nickname : '登录 / 注册'}}</text>
-          <text class="role-badge {{user.role === 'admin' ? 'role-admin' : (unlocked ? 'role-vip' : 'role-member')}}" wx:if="{{user}}">
-            {{user.role === 'admin' ? '管理员' : (unlocked ? 'VIP已解锁' : '普通会员')}}
-          </text>
+          <text class="user-name">{{user ? user.nickname : '本地研究模式'}}</text>
+          <text class="role-badge role-member" wx:if="{{user}}">已同步</text>
         </view>
         <text class="user-sub">
-          {{user ? (unlocked ? '已解锁全部量化选股池、CYQ筹码与8条规则调优' : '已登录 · 输入VIP兑换码可解锁完整每日选股池') : '点击一键微信登录，同步模拟持仓与量化权限'}}
+          {{user ? '已开启个人自选、参数偏好与研究笔记同步' : '所有指标模型与筛选工具均免费开放，可选登录同步个人笔记'}}
         </text>
       </view>
-      <text class="user-action">{{user ? '退出' : '去登录 ›'}}</text>
+      <text class="user-action">{{user ? '退出' : '登录 ›'}}</text>
     </view>
   </view>
 
   <view class="page-pad">
-    <!-- v3.0 新增：我的模拟持仓与止盈止损预警 -->
+    <!-- 个人研究追踪账本 -->
     <view class="card" wx:if="{{portfolio}}">
       <view class="wl-head">
-        <text class="wl-title">💼 模拟持仓与止盈止损预警</text>
+        <text class="wl-title">📝 个人研究追踪账本</text>
         <text class="port-pnl {{portfolio.summary.total_pnl_pct >= 0 ? 'text-up' : 'text-down'}}">
-          {{portfolio.summary.total_pnl_pct >= 0 ? '+' : ''}}{{portfolio.summary.total_pnl_pct}}%（胜率{{portfolio.summary.closed_win_rate}}%）
+          {{portfolio.summary.total_pnl_pct >= 0 ? '+' : ''}}{{portfolio.summary.total_pnl_pct}}%（已结{{portfolio.summary.closed_count || 0}}条）
         </text>
       </view>
       <block wx:if="{{portfolio.open_positions.length > 0}}">
@@ -37,29 +35,29 @@
           <view class="port-top">
             <view data-code="{{item.code}}" bindtap="goStock">
               <text class="wl-name">{{item.name}}</text>
-              <text class="wl-code">{{item.code}} · 成本¥{{item.entry_price}}</text>
+              <text class="wl-code">{{item.code}} · 记录价¥{{item.entry_price}}</text>
             </view>
             <view class="port-right">
               <text class="wl-pct {{item.pnl_pct >= 0 ? 'text-up' : 'text-down'}}">{{item.pnl_pct >= 0 ? '+' : ''}}{{item.pnl_pct}}%</text>
-              <text class="close-btn" data-id="{{item.id}}" data-name="{{item.name}}" data-price="{{item.current_price}}" bindtap="closePaperPos">平仓</text>
+              <text class="close-btn" data-id="{{item.id}}" data-name="{{item.name}}" data-price="{{item.current_price}}" bindtap="closePaperPos">归档</text>
             </view>
           </view>
           <view class="port-meta">
             <text class="port-alert" style="color:{{item.alert.color}}">{{item.alert.label}}</text>
-            <text class="wl-code">止损¥{{item.stop_loss}} / 止盈¥{{item.target_pressure}}</text>
+            <text class="wl-code">支撑¥{{item.stop_loss}} / 压力¥{{item.target_pressure}}</text>
           </view>
         </view>
       </block>
       <view wx:else style="font-size:22rpx;color:#8A92A6;padding:8rpx 0">
-        暂无模拟持仓，进入任意个股详情点击「💼 模拟买入」即可开启自动止损/CYQ止盈盯盘。
+        暂无追踪记录，进入任意标的指标页点击「📝 加入研究账本」即可追踪历史支撑与 CYQ 压力参考位。
       </view>
     </view>
 
-    <!-- 我的自选股 -->
+    <!-- 我的自选观察列表 -->
     <view class="card" wx:if="{{watchlist.length > 0}}">
       <view class="wl-head">
-        <text class="wl-title">⭐ 我的自选股（{{watchlist.length}}）</text>
-        <text class="text-muted" style="font-size:22rpx">点击诊股</text>
+        <text class="wl-title">⭐ 我的自选观察（{{watchlist.length}}）</text>
+        <text class="text-muted" style="font-size:22rpx">点击查指标</text>
       </view>
       <view
         class="wl-row"
@@ -79,34 +77,22 @@
       </view>
     </view>
 
-    <!-- VIP 兑换码解锁 -->
-    <view class="card menu-card" bindtap="openRedeem">
-      <view class="menu-left">
-        <text class="menu-icon">🔑</text>
-        <view>
-          <text class="menu-title">VIP 选股权限兑换</text>
-          <text class="menu-sub">{{unlocked ? '✅ 已解锁完整选股池（支持再次兑换）' : '输入兑换码（如 WHALE2026）解锁全部股池'}}</text>
-        </view>
-      </view>
-      <text class="menu-arrow">›</text>
-    </view>
-
-    <!-- 专属优化入口 -->
+    <!-- 参数实验室入口 -->
     <view class="card menu-card" bindtap="goLab">
       <view class="menu-left">
         <text class="menu-icon">🧪</text>
         <view>
-          <text class="menu-title">策略参数实验室</text>
-          <text class="menu-sub">自定义优化尾盘海选4条 + 复选4条规则</text>
+          <text class="menu-title">条件因子参数实验室</text>
+          <text class="menu-sub">自定义测试海选4条 + 复检4条量化条件参数</text>
         </view>
       </view>
       <text class="menu-arrow">›</text>
     </view>
 
-    <!-- v3.1 新增：实盘券商持仓（QMT桥接 / 券商CSV导入）与 CYQ 止盈止损预警 -->
+    <!-- 自定义研究清单（CSV 文本导入与 CYQ 参考位测算） -->
     <view class="card">
       <view class="wl-head">
-        <text class="wl-title">🏦 实盘券商持仓（QMT / CSV）</text>
+        <text class="wl-title">📊 自定义研究清单（CSV 导入）</text>
         <text class="csv-trigger" bindtap="openBrokerCsv">+ 粘贴CSV导入</text>
       </view>
       <block wx:if="{{brokerPositions.length > 0}}">
@@ -114,8 +100,8 @@
           <view class="port-top">
             <view data-code="{{item.code}}" bindtap="goStock">
               <text class="wl-name">{{item.name}}</text>
-              <text class="src-tag">{{item.account_source === 'qmt_live' ? 'QMT实盘' : 'CSV导入'}}</text>
-              <text class="wl-code" style="display:block">{{item.code}} · {{item.shares}}股 · 成本¥{{item.entry_price}}</text>
+              <text class="src-tag">{{item.account_source === 'qmt_live' ? '同步清单' : 'CSV导入'}}</text>
+              <text class="wl-code" style="display:block">{{item.code}} · {{item.shares}}股 · 基准价¥{{item.entry_price}}</text>
             </view>
             <view class="port-right">
               <text class="wl-pct {{item.pnl_pct >= 0 ? 'text-up' : 'text-down'}}">{{item.pnl_pct >= 0 ? '+' : ''}}{{item.pnl_pct}}%</text>
@@ -123,31 +109,31 @@
           </view>
           <view class="port-meta">
             <text class="port-alert" style="color:{{item.alert.color}}">{{item.alert.label}}</text>
-            <text class="wl-code">止损¥{{item.stop_loss}} / CYQ止盈¥{{item.target_pressure}}</text>
+            <text class="wl-code">支撑¥{{item.stop_loss}} / CYQ压力¥{{item.target_pressure}}</text>
           </view>
         </view>
       </block>
       <view wx:else style="font-size:22rpx;color:#8A92A6;line-height:1.6;padding:6rpx 0">
-        支持粘贴同花顺/东方财富/华泰导出的持仓 CSV，或在电脑运行 QMT 桥接脚本自动同步，系统将实时测算 CYQ 压力止盈位与止损预警。
+        支持粘贴标准表格 CSV 文本，自动批量计算每只标的的 CYQ 筹码压力参考与历史支撑区间，便于集中复盘学习。
       </view>
     </view>
 
-    <!-- v3.1 新增：一键飞书同步（多维表格 + 群交互卡片） -->
+    <!-- 飞书个人笔记同步 -->
     <view class="card menu-card" bindtap="triggerFeishuSync">
       <view class="menu-left">
         <text class="menu-icon">📨</text>
         <view>
-          <text class="menu-title">一键同步选股与复盘至飞书</text>
-          <text class="menu-sub">{{feishuSummary || '交易日 14:36 & 17:36 自动推送 · 点此可立即手动触发'}}</text>
+          <text class="menu-title">同步每日研究笔记至飞书</text>
+          <text class="menu-sub">{{feishuSummary || '连接个人后端后支持一键同步当日复盘记录'}}</text>
         </view>
       </view>
       <text class="menu-arrow">›</text>
     </view>
 
-    <!-- v3.1 新增：多源行情适配器状态看板 -->
+    <!-- 多源公开数据接口状态 -->
     <view class="card" wx:if="{{dataSources.length > 0}}">
       <view class="wl-head">
-        <text class="wl-title">🔌 多源免费行情与数据接口</text>
+        <text class="wl-title">🔌 公开数据源适配状态</text>
         <text class="wl-code">共 {{dataSources.length}} 路</text>
       </view>
       <view class="src-row" wx:for="{{dataSources}}" wx:key="id">
@@ -159,19 +145,7 @@
       </view>
     </view>
 
-    <!-- 实时数据一键同步（仅管理员可见/可用） -->
-    <view class="card menu-card" bindtap="triggerLiveSync">
-      <view class="menu-left">
-        <text class="menu-icon">📡</text>
-        <view>
-          <text class="menu-title">立即同步实时行情与快讯</text>
-          <text class="menu-sub">{{syncSummary || '管理员权限：触发后端拉取最新A股、7x24电报与龙虎榜'}}</text>
-        </view>
-      </view>
-      <text class="menu-arrow">⟳</text>
-    </view>
-
-    <!-- 标准功能菜单（完全对应录屏） -->
+    <!-- 标准功能菜单 -->
     <view class="card menu-card" bindtap="openFeedback">
       <view class="menu-left">
         <text class="menu-icon">✍️</text>
@@ -183,7 +157,7 @@
     <view class="card menu-card" bindtap="openAbout">
       <view class="menu-left">
         <text class="menu-icon">🐳</text>
-        <text class="menu-title">关于我们</text>
+        <text class="menu-title">关于与免责声明</text>
       </view>
       <text class="menu-arrow">›</text>
     </view>
@@ -192,22 +166,22 @@
       <view class="menu-left">
         <text class="menu-icon">⚙️</text>
         <view>
-          <text class="menu-title">设置</text>
-          <text class="menu-sub">当前数据源：{{dataMode === 'live_api' ? '已连 FastAPI 后端' : '内置离线量化引擎'}}</text>
+          <text class="menu-title">数据模式说明</text>
+          <text class="menu-sub">当前模式：{{dataMode === 'live_api' ? '已连远程数据服务' : '内置离线公式引擎'}}</text>
         </view>
       </view>
       <text class="menu-arrow">›</text>
     </view>
   </view>
 
-  <!-- v3.1 券商持仓 CSV 粘贴导入弹窗 -->
+  <!-- CSV 文本粘贴导入弹窗 -->
   <view class="modal-mask" wx:if="{{showBrokerCsv}}" bindtap="closeBrokerCsv">
     <view class="modal-box" catchtap="noop">
       <view class="wl-head">
-        <text class="modal-title" style="margin-bottom:0">🏦 粘贴券商持仓 CSV</text>
-        <text class="csv-trigger" bindtap="fillSampleCsv">填入同花顺示例</text>
+        <text class="modal-title" style="margin-bottom:0">📊 粘贴自定义研究清单 CSV</text>
+        <text class="csv-trigger" bindtap="fillSampleCsv">填入示例格式</text>
       </view>
-      <text class="wl-code" style="display:block;margin:8rpx 0 14rpx">自动识别同花顺/东方财富/华泰/通达信导出的「证券代码、证券名称、股票余额、参考成本价」列</text>
+      <text class="wl-code" style="display:block;margin:8rpx 0 14rpx">自动识别包含「证券代码、证券名称、数量、参考成本价」的标准 CSV 文本</text>
       <textarea
         class="fb-input"
         style="height:220rpx;font-family:monospace;font-size:22rpx"
@@ -217,24 +191,7 @@
       />
       <view class="modal-btns">
         <view class="btn-outline" bindtap="closeBrokerCsv">取消</view>
-        <view class="btn-primary modal-submit" bindtap="submitBrokerCsv">立即解析并同步</view>
-      </view>
-    </view>
-  </view>
-
-  <!-- VIP 兑换码弹窗 -->
-  <view class="modal-mask" wx:if="{{showRedeem}}" bindtap="closeRedeem">
-    <view class="modal-box" catchtap="noop">
-      <text class="modal-title">🔑 输入 VIP 选股兑换码</text>
-      <input
-        class="redeem-input"
-        placeholder="请输入兑换码（体验码：WHALE2026）"
-        value="{{redeemInput}}"
-        bindinput="onRedeemInput"
-      />
-      <view class="modal-btns">
-        <view class="btn-outline" bindtap="closeRedeem">取消</view>
-        <view class="btn-primary modal-submit" bindtap="submitRedeem">立即兑换解锁</view>
+        <view class="btn-primary modal-submit" bindtap="submitBrokerCsv">立即解析测算</view>
       </view>
     </view>
   </view>
@@ -245,7 +202,7 @@
       <text class="modal-title">建议与反馈</text>
       <textarea
         class="fb-input"
-        placeholder="请写下你想新增的选股因子、指标功能或使用建议..."
+        placeholder="请写下你想新增的量化指标公式或学习功能建议..."
         value="{{feedbackText}}"
         bindinput="onFeedbackInput"
       />

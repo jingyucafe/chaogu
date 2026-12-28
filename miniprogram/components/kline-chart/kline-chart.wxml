@@ -10,9 +10,9 @@
   </view>
   <view class="chart-legend" wx:else>
     <block wx:if="{{mode === 'shiquanshimei'}}">
-      <text class="lg-item" style="color:#E83838">● 红色关注</text>
-      <text class="lg-item" style="color:#8B5CF6">● 紫色减仓</text>
-      <text class="lg-item" style="color:#F59E0B">● 黄色离场</text>
+      <text class="lg-item" style="color:#E83838">● 红色强势</text>
+      <text class="lg-item" style="color:#8B5CF6">● 紫色震荡</text>
+      <text class="lg-item" style="color:#F59E0B">● 黄色观察</text>
       <text class="lg-item" style="color:#2563EB">— MA5</text>
     </block>
     <block wx:else>
@@ -31,7 +31,7 @@
     bindtouchend="onTouchEnd"
   ></canvas>
   <view class="chart-foot" wx:if="{{chipPressure && stopLoss}}">
-    <text class="foot-tag foot-res">CYQ压力 ¥{{chipPressure}}</text>
-    <text class="foot-tag foot-stop">建议止损 ¥{{stopLoss}}</text>
+    <text class="foot-tag foot-res">CYQ压力参考 ¥{{chipPressure}}</text>
+    <text class="foot-tag foot-stop">历史支撑参考 ¥{{stopLoss}}</text>
   </view>
 </view>

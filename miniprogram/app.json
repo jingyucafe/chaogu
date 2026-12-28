@@ -16,7 +16,7 @@
   "window": {
     "backgroundTextStyle": "dark",
     "navigationBarBackgroundColor": "#FADDDD",
-    "navigationBarTitleText": "鲸鱼智投",
+    "navigationBarTitleText": "鲸鱼量化笔记",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#F5F6FA"
   },
@@ -34,25 +34,25 @@
       },
       {
         "pagePath": "pages/quant/quant",
-        "text": "量化选股",
+        "text": "指标模型",
         "iconPath": "images/tab-quant.png",
         "selectedIconPath": "images/tab-quant-active.png"
       },
       {
         "pagePath": "pages/early/early",
-        "text": "早盘选股",
+        "text": "早盘观察",
         "iconPath": "images/tab-early.png",
         "selectedIconPath": "images/tab-early-active.png"
       },
       {
         "pagePath": "pages/late/late",
-        "text": "尾盘选股",
+        "text": "尾盘模型",
         "iconPath": "images/tab-late.png",
         "selectedIconPath": "images/tab-late-active.png"
       },
       {
         "pagePath": "pages/profile/profile",
-        "text": "个人中心",
+        "text": "我的",
         "iconPath": "images/tab-profile.png",
         "selectedIconPath": "images/tab-profile-active.png"
       }

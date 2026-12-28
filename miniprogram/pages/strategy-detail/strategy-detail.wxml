@@ -10,16 +10,16 @@
   </view>
 
   <view class="page-pad">
-    <!-- 第0条：大盘情绪择时熔断灯 -->
+    <!-- 第0条：市场情绪温度观察灯 -->
     <view class="card regime-card" wx:if="{{detail.market_regime}}" style="border-left: 8rpx solid {{detail.market_regime.color}}">
       <view class="flex-between">
-        <text style="font-weight:800;font-size:27rpx;color:{{detail.market_regime.color}}">第0条择时：{{detail.market_regime.badge}}</text>
-        <text class="text-muted" style="font-size:22rpx">市场温度 {{detail.market_regime.temperature}} 分</text>
+        <text style="font-weight:800;font-size:27rpx;color:{{detail.market_regime.color}}">市场情绪观察：{{detail.market_regime.badge}}</text>
+        <text class="text-muted" style="font-size:22rpx">情绪指数 {{detail.market_regime.temperature}} 分</text>
       </view>
-      <text style="display:block;font-size:22rpx;color:#4B5563;margin-top:8rpx;line-height:1.5">建议仓位：{{detail.market_regime.suggested_position}} · {{detail.market_regime.advice}}</text>
+      <text style="display:block;font-size:22rpx;color:#4B5563;margin-top:8rpx;line-height:1.5">环境评估：{{detail.market_regime.suggested_position}} · {{detail.market_regime.advice}}</text>
     </view>
 
-    <!-- 日期切换条（完全对应录屏 01:21）-->
+    <!-- 日期切换条 -->
     <view class="date-bar card">
       <text class="date-nav {{dateIndex <= 0 ? 'date-disabled' : ''}}" bindtap="prevDate">‹ 上一日</text>
       <picker mode="selector" range="{{availableDates}}" value="{{dateIndex}}" bindchange="onPickDate">
@@ -28,22 +28,22 @@
       <text class="date-nav {{dateIndex >= availableDates.length - 1 ? 'date-disabled' : ''}}" bindtap="nextDate">下一日 ›</text>
     </view>
 
-    <!-- 红色战绩渐变卡 -->
+    <!-- 历史回测统计卡 -->
     <view class="perf-banner">
       <view class="perf-col">
         <text class="perf-num">{{detail.win_rate}}%</text>
-        <text class="perf-lbl">最新涨跌比</text>
+        <text class="perf-lbl">样本正反馈比</text>
       </view>
       <view class="perf-divider"></view>
       <view class="perf-col">
         <text class="perf-num">{{detail.max_gain}}%</text>
-        <text class="perf-lbl">最大涨跌幅</text>
+        <text class="perf-lbl">历史波动参考</text>
       </view>
     </view>
 
-    <!-- 昨日优选 Top 3 -->
+    <!-- 上一交易日样本 Top 3 -->
     <view class="card">
-      <view class="box-title">昨日优选</view>
+      <view class="box-title">上一交易日匹配样本</view>
       <view
         class="yest-row"
         wx:for="{{detail.yesterday_top}}"
@@ -63,10 +63,10 @@
       </view>
     </view>
 
-    <!-- 筛选漏斗透明看板（展示海选4条 + 复选4条过滤效果） -->
+    <!-- 筛选漏斗透明看板 -->
     <view class="card" wx:if="{{detail.funnel && detail.funnel.length > 0}}">
       <view class="flex-between" style="margin-bottom:14rpx">
-        <text class="box-title" style="margin-bottom:0">量化筛选漏斗</text>
+        <text class="box-title" style="margin-bottom:0">条件筛选漏斗</text>
         <text class="text-muted" style="font-size:22rpx" bindtap="toggleFunnel">{{showFunnel ? '收起 ▴' : '展开详情 ▾'}}</text>
       </view>
       <view class="funnel-list" wx:if="{{showFunnel}}">
@@ -80,59 +80,49 @@
       </view>
     </view>
 
-    <!-- 共选出以下股票（支持点击排序 + 🔒 未登录解锁机制） -->
+    <!-- 开放透明的条件匹配列表（无登录墙/无VIP锁定） -->
     <view class="card stock-table-card">
-      <view class="box-title">共选出以下股票（{{detail.stocks.length}} 只）</view>
+      <view class="box-title">条件匹配样本列表（{{detail.stocks.length}} 只）</view>
 
       <view class="tbl-header">
-        <text class="col-name">股票名称</text>
-        <text class="col-num {{sortBy==='price'?'col-active':''}}" data-field="price" bindtap="changeSort">价格⇅</text>
+        <text class="col-name">标的简称</text>
+        <text class="col-num {{sortBy==='price'?'col-active':''}}" data-field="price" bindtap="changeSort">参考价⇅</text>
         <text class="col-num {{sortBy==='pct'?'col-active':''}}" data-field="pct" bindtap="changeSort">涨跌幅⇅</text>
         <text class="col-num {{sortBy==='amount'?'col-active':''}}" data-field="amount" bindtap="changeSort">成交额⇅</text>
-        <text class="col-num {{sortBy==='next_day_high'?'col-active':''}}" data-field="next_day_high" bindtap="changeSort">次日最高⇅</text>
+        <text class="col-num {{sortBy==='next_day_high'?'col-active':''}}" data-field="next_day_high" bindtap="changeSort">区间波动⇅</text>
       </view>
 
-      <!-- 未解锁态（1:1 还原录屏 01:22 点击解锁体验） -->
-      <view class="lock-panel" wx:if="{{!unlocked}}" bindtap="unlockNow">
-        <text class="lock-icon">🔒</text>
-        <text class="lock-text">点击登录 / 一键解锁今日完整股票池</text>
-        <text class="lock-sub">解锁后可查看全部股票代码、复选风控得分、筹码压力位与建议止损价</text>
-      </view>
-
-      <!-- 已解锁态 -->
-      <block wx:else>
-        <view
-          class="tbl-row"
-          wx:for="{{detail.stocks}}"
-          wx:key="code"
-          data-code="{{item.code}}"
-          bindtap="goStock"
-        >
-          <view class="col-name">
-            <text class="s-name">{{item.name}}</text>
-            <text class="s-code">{{item.code}} · {{item.sector}}</text>
-            <view class="s-tags">
-              <text class="mini-tag" style="color:{{item.shiquanshimei_color}}">{{item.shiquanshimei}}</text>
-              <text class="mini-tag-stop">止损¥{{item.stop_loss}}</text>
-              <text
-                wx:for="{{item.inst_badges}}"
-                wx:for-item="b"
-                wx:key="*this"
-                style="font-size:18rpx;padding:2rpx 8rpx;border-radius:6rpx;background:#FEF3C7;color:#92400E;font-weight:700"
-              >{{b}}</text>
-            </view>
+      <view
+        class="tbl-row"
+        wx:for="{{detail.stocks}}"
+        wx:key="code"
+        data-code="{{item.code}}"
+        bindtap="goStock"
+      >
+        <view class="col-name">
+          <text class="s-name">{{item.name}}</text>
+          <text class="s-code">{{item.code}} · {{item.sector}}</text>
+          <view class="s-tags">
+            <text class="mini-tag" style="color:{{item.shiquanshimei_color}}">{{item.shiquanshimei}}</text>
+            <text class="mini-tag-stop">支撑¥{{item.stop_loss}}</text>
+            <text
+              wx:for="{{item.inst_badges}}"
+              wx:for-item="b"
+              wx:key="*this"
+              style="font-size:18rpx;padding:2rpx 8rpx;border-radius:6rpx;background:#FEF3C7;color:#92400E;font-weight:700"
+            >{{b}}</text>
           </view>
-          <text class="col-num s-val">{{item.price}}</text>
-          <text class="col-num s-val {{item.pct>=0?'text-up':'text-down'}}">{{item.pct>=0?'+':''}}{{item.pct}}%</text>
-          <text class="col-num s-val">{{item.amount}}亿</text>
-          <text class="col-num s-val {{item.next_day_high>=0?'text-up':'text-down'}}">{{item.next_day_high>=0?'+':''}}{{item.next_day_high}}%</text>
         </view>
-      </block>
+        <text class="col-num s-val">{{item.price}}</text>
+        <text class="col-num s-val {{item.pct>=0?'text-up':'text-down'}}">{{item.pct>=0?'+':''}}{{item.pct}}%</text>
+        <text class="col-num s-val">{{item.amount}}亿</text>
+        <text class="col-num s-val {{item.next_day_high>=0?'text-up':'text-down'}}">{{item.next_day_high>=0?'+':''}}{{item.next_day_high}}%</text>
+      </view>
     </view>
 
-    <!-- 复选风控拦截警示名单（展示为什么剔除“高位诱多/尾盘偷袭/弱共振”） -->
-    <view class="card" wx:if="{{unlocked && detail.intercepted && detail.intercepted.length > 0}}">
-      <view class="box-title" style="color:#B45309">🛡 复选风控自动拦截（{{detail.intercepted.length}} 只）</view>
+    <!-- 复检过滤警示样本 -->
+    <view class="card" wx:if="{{detail.intercepted && detail.intercepted.length > 0}}">
+      <view class="box-title" style="color:#B45309">🛡 复检规则过滤样本（{{detail.intercepted.length}} 只）</view>
       <view
         class="inter-row"
         wx:for="{{detail.intercepted}}"
@@ -151,7 +141,7 @@
     </view>
 
     <view class="disclaimer">
-      {{detail.window_notice}} 风险提示：仅供参考与策略研究学习，不构成任何投资建议，投资者应自主决策、风险自担。
+      {{detail.window_notice}} 免责声明：以上结果均按公开数据公式自动筛选计算，仅供技术指标学习与复盘研究，不构成任何投资建议。
     </view>
   </view>
 </view>

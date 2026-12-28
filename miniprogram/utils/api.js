@@ -1,4 +1,4 @@
-// 鲸鱼智投 - 统一网络请求封装（优先连 FastAPI 真后端，断网/未启动后端自动无缝切离线引擎）
+// 鲸鱼量化笔记 - 统一网络请求封装（优先连 FastAPI 真后端，断网/未启动后端自动无缝切离线引擎）
 const config = require('./config');
 const mock = require('./mockData');
 
@@ -65,7 +65,7 @@ module.exports = {
         const early = mock.runEarlyStrategyLocal();
         const shortS = mock.runShortStrategyLocal();
         return {
-          brand: { name: '鲸鱼智投', slogan: '专业投研 · 聚焦价值 · 策略优良' },
+          brand: { name: '鲸鱼量化笔记', slogan: '公开数据指标学习 · 量化模型笔记' },
           data_source: 'local_engine',
           updated_at: '离线演示',
           quant_summary: {
@@ -235,7 +235,7 @@ module.exports = {
         return {
           key,
           title: isSqsm ? '十全十美' : '趋势王',
-          slogan: isSqsm ? '红色关注 · 紫色减仓 · 黄色离场 · 一目了然' : '主升擒龙 · 趋势为王',
+          slogan: isSqsm ? '红色强势 · 紫色震荡 · 黄色观察 · 一目了然' : '多周期均线趋势 · 趋势为王',
           guide: isSqsm ? diag.shiquanshimei.guide : diag.qushiwang.guide,
           hot_stocks: hotStocks,
         };
@@ -377,7 +377,7 @@ module.exports = {
     return withFallback(
       () => request('/api/broker/sync/csv', 'POST', { csv_text: csvText, account_label: accountLabel, replace_existing: true }),
       () => {
-        // 离线兜底：本地直接解析同花顺/东方财富/华泰中文 CSV 并计算 CYQ 止盈止损线
+        // 离线兜底：本地直接解析同花顺/东方财富/华泰中文 CSV 并计算 CYQ 支撑与压力参考线
         const lines = String(csvText || '').trim().split(/\r?\n/).filter((l) => l.trim());
         if (lines.length < 2) return { ok: false, message: '请粘贴包含表头和至少一行持仓的 CSV 文本' };
         const splitRow = (r) => r.split(/[\t,，]/).map((c) => c.trim().replace(/^"|"$/g, ''));
@@ -406,10 +406,10 @@ module.exports = {
           const targetP = Math.round(cost * 1.1 * 100) / 100;
           const pnlPct = Math.round(((curP - cost) / cost) * 10000) / 100;
           const pnlAmt = Math.round((curP - cost) * shares * 100) / 100;
-          let alert = { level: 'safe', label: '📈 持仓安全运行中', color: '#2563EB' };
-          if (curP <= stopLoss) alert = { level: 'stop_loss', label: '🚨 触及止损线·建议果断止损', color: '#DC2626' };
-          else if (curP >= targetP) alert = { level: 'take_profit', label: '🎯 到达CYQ压力区·建议分批止盈', color: '#059669' };
-          else if (curP <= stopLoss * 1.015) alert = { level: 'near_stop', label: '⚠ 逼近止损位·密切盯盘', color: '#D97706' };
+          let alert = { level: 'safe', label: '📈 处于常规波动区间', color: '#2563EB' };
+          if (curP <= stopLoss) alert = { level: 'stop_loss', label: '⚠ 触及历史支撑参考位', color: '#DC2626' };
+          else if (curP >= targetP) alert = { level: 'take_profit', label: '📊 触及CYQ筹码压力参考区', color: '#059669' };
+          else if (curP <= stopLoss * 1.015) alert = { level: 'near_stop', label: '👀 接近历史支撑参考区间', color: '#D97706' };
           parsed.push({
             account_source: 'broker_csv',
             account_label: accountLabel,

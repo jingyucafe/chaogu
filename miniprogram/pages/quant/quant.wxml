@@ -2,16 +2,16 @@
   <view class="hero-bg">
     <view class="brand-header">
       <view class="brand-title-row">
-        <text class="brand-title">鲸鱼智投</text>
+        <text class="brand-title">鲸鱼量化笔记</text>
         <text class="brand-badge" bindtap="goLab">自定义参数 ⚙</text>
       </view>
-      <text class="brand-slogan">专业投研 · 聚焦价值 · 策略优良</text>
+      <text class="brand-slogan">公开数据指标学习 · 量化模型笔记</text>
     </view>
 
     <view class="quant-head-row">
       <view>
-        <text class="quant-big-title">量化选股</text>
-        <text class="quant-sub">多策略因子实时计算 · 支持自定义调优</text>
+        <text class="quant-big-title">条件筛选模型</text>
+        <text class="quant-sub">多因子条件公式实时计算 · 支持自定义学习调优</text>
       </view>
       <view class="whale-mascot">🐳</view>
     </view>
@@ -33,30 +33,30 @@
       <view class="st-metrics">
         <view class="st-m-box">
           <text class="st-m-val text-up">{{item.win_rate}}%</text>
-          <text class="st-m-lbl">最新涨跌比</text>
+          <text class="st-m-lbl">样本正反馈比</text>
         </view>
         <view class="st-m-box">
           <text class="st-m-val text-up">{{item.max_gain}}%</text>
-          <text class="st-m-lbl">最大涨跌幅</text>
+          <text class="st-m-lbl">历史波动参考</text>
         </view>
       </view>
 
       <view class="st-btn-wrap">
-        <view class="btn-primary st-btn">去使用 ›</view>
+        <view class="btn-primary st-btn">查看模型详情 ›</view>
       </view>
     </view>
 
-    <!-- 策略参数实验室快捷入口 -->
+    <!-- 参数实验室快捷入口 -->
     <view class="card lab-entry" bindtap="goLab">
       <view>
         <text class="lab-title">🧪 尾盘 8 条核心规则 · 参数调优实验室</text>
-        <text class="lab-desc">自由调整涨幅/量比/换手/市值/板块共振与防偷袭规则，实时看漏斗选股</text>
+        <text class="lab-desc">自由调整涨幅/量比/换手/市值/板块共振等条件参数，实时验证筛选漏斗</text>
       </view>
       <text class="lab-arrow">›</text>
     </view>
 
     <view class="disclaimer">
-      风险提示：任何产品均具有一定的局限性，仅供参考和学习使用，所涉个股仅做分析展示，不做推荐，不构成投资建议，不做未来收益保证。投资者应该自主决策，风险自担。
+      免责声明：本页面仅展示公开市场历史数据的条件筛选计算模型，仅供学习与量化研究使用，不构成任何证券投资咨询、荐股或买卖建议。
     </view>
   </view>
 </view>

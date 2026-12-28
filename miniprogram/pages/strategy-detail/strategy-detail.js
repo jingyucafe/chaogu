@@ -8,11 +8,11 @@ Page({
     dateIndex: 3,
     sortBy: 'pct',
     sortOrder: 'desc',
-    unlocked: false,
+    unlocked: true,
     showFunnel: true,
     detail: {
-      title: '尾盘量化选股',
-      subtitle: '尾盘进，早盘出',
+      title: '尾盘条件筛选模型',
+      subtitle: '量价多因子条件统计',
       win_rate: 83.33,
       max_gain: 3.23,
       yesterday_top: [],
@@ -29,8 +29,7 @@ Page({
   },
 
   onShow() {
-    const app = getApp();
-    this.setData({ unlocked: Boolean(app.globalData.unlocked) });
+    this.setData({ unlocked: true });
     this.loadDetail();
   },
 
@@ -39,7 +38,7 @@ Page({
     const res = await api.getStrategyDetail(strategyKey, tradeDate, sortBy, sortOrder);
     const dates = res.available_dates || this.data.availableDates;
     const idx = Math.max(0, dates.indexOf(res.trade_date || tradeDate));
-    wx.setNavigationBarTitle({ title: res.title || '量化选股详情' });
+    wx.setNavigationBarTitle({ title: res.title || '条件模型详情' });
     this.setData({
       detail: res,
       availableDates: dates,

@@ -118,8 +118,8 @@
       </view>
       <block wx:if="{{backtest}}">
         <view style="display:flex;justify-content:space-between;background:#FFF9F8;padding:18rpx;border-radius:14rpx;margin-bottom:14rpx;text-align:center">
-          <view><text style="display:block;font-size:30rpx;font-weight:800;color:#E53935">{{backtest.win_rate_t1_open}}%</text><text style="font-size:20rpx;color:#8A92A6">T+1开盘胜率</text></view>
-          <view><text style="display:block;font-size:30rpx;font-weight:800;color:#E53935">{{backtest.avg_t1_high_pct}}%</text><text style="font-size:20rpx;color:#8A92A6">次日最高均益</text></view>
+          <view><text style="display:block;font-size:30rpx;font-weight:800;color:#E53935">{{backtest.win_rate_t1_open}}%</text><text style="font-size:20rpx;color:#8A92A6">T+1正反馈比</text></view>
+          <view><text style="display:block;font-size:30rpx;font-weight:800;color:#E53935">{{backtest.avg_t1_high_pct}}%</text><text style="font-size:20rpx;color:#8A92A6">次日区间均值</text></view>
           <view><text style="display:block;font-size:30rpx;font-weight:800;color:#059669">{{backtest.profit_factor}}</text><text style="font-size:20rpx;color:#8A92A6">盈亏比</text></view>
           <view><text style="display:block;font-size:30rpx;font-weight:800;color:#4B5563">-{{backtest.max_drawdown_pct}}%</text><text style="font-size:20rpx;color:#8A92A6">最大回撤</text></view>
         </view>
@@ -140,7 +140,7 @@
 
     <!-- 实时试算漏斗与结果 -->
     <view class="card" wx:if="{{result}}">
-      <view class="group-head">📊 实时试算结果（精选 {{result.stocks.length}} 只 · 拦截 {{result.intercepted.length}} 只）</view>
+      <view class="group-head">📊 实时试算结果（匹配 {{result.stocks.length}} 只 · 拦截 {{result.intercepted.length}} 只）</view>
 
       <view class="funnel-chip" wx:for="{{result.funnel}}" wx:key="stage">
         <text class="fc-stage">{{item.stage}}</text>

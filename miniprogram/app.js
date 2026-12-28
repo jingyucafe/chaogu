@@ -1,13 +1,13 @@
 const config = require('./utils/config');
 
-// 鲸鱼智投 - 全局入口与用户态管理
+// 鲸鱼量化笔记 - 全局入口与用户态管理
 App({
   globalData: {
-    brandName: '鲸鱼智投',
-    brandSlogan: '专业投研 · 聚焦价值 · 策略优良',
+    brandName: '鲸鱼量化笔记',
+    brandSlogan: '公开数据指标学习 · 量化模型笔记',
     user: null,
     token: '',
-    unlocked: false,
+    unlocked: true,
     watchlist: [],
     tailParams: null,
     dataMode: 'connecting',
