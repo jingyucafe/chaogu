@@ -4,11 +4,6 @@ name: 鲸鱼智投 - 交易日定时选股与决策推送
 # 在仓库 Settings -> Secrets and variables -> Actions 中填入任意推送密钥即可自动收到推送：
 # WECOM_WEBHOOK_URL / FEISHU_WEBHOOK_URL / DINGTALK_WEBHOOK_URL / SERVERCHAN_SENDKEY / LLM_API_KEY
 on:
-  schedule:
-    # 北京时间 周一至周五 09:26 (UTC 01:26) 早盘选股推送
-    - cron: '26 1 * * 1-5'
-    # 北京时间 周一至周五 14:32 (UTC 06:32) 尾盘8条规则选股推送
-    - cron: '32 6 * * 1-5'
   workflow_dispatch:
     inputs:
       strategy:

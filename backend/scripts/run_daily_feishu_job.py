@@ -77,12 +77,20 @@ def main() -> None:
         ]
         card_title = f"🐳 鲸鱼智投 · 每日精选与三大深度投研全报 ({td})"
 
+    live_news: List[Dict[str, Any]] = []
+    try:
+        from app.data.live_fetcher import fetch_live_news
+        live_news = fetch_live_news("7x24", page_size=8) or []
+    except Exception:
+        live_news = []
+
     res = sync_daily_to_feishu(
         tail_result=tail_res,
         articles=articles,
         trade_date=td,
         card_title=card_title,
         include_picks=include_picks,
+        live_news=live_news,
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
 

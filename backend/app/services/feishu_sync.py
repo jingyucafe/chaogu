@@ -129,6 +129,7 @@ def build_feishu_interactive_card(
     broker_alerts: Optional[List[Dict[str, Any]]] = None,
     card_title: Optional[str] = None,
     include_picks: bool = True,
+    live_news: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """构建飞书群高颜值 Interactive 富文本决策卡片"""
     regime = (tail_result or {}).get("market_regime") or {}
@@ -185,6 +186,20 @@ def build_feishu_interactive_card(
             res_lines.append(f"• **【{col_t}】** {art.get('title', '')}\n{bullets}")
         elements.append({"tag": "markdown", "content": "\n".join(res_lines)})
 
+    if live_news:
+        if elements:
+            elements.append({"tag": "hr"})
+        news_lines = ["**📰 实时财经重点快讯（最新直连）**"]
+        for n in live_news[:5]:
+            tm = n.get("time", "")
+            body = str(n.get("content") or n.get("title") or "").strip().replace("\n", " ")
+            if len(body) > 90:
+                body = body[:89] + "…"
+            if body:
+                news_lines.append(f"• `{tm}` {body}")
+        if len(news_lines) > 1:
+            elements.append({"tag": "markdown", "content": "\n".join(news_lines)})
+
     if broker_alerts:
         elements.append({"tag": "hr"})
         al_lines = ["**🚨 持仓止盈止损实时预警（含外部券商同步持仓）**"]
@@ -227,6 +242,7 @@ def sync_daily_to_feishu(
     trade_date: Optional[str] = None,
     card_title: Optional[str] = None,
     include_picks: bool = True,
+    live_news: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """执行飞书全链路同步（多维表格 Bitable 批量写入 + 飞书群交互卡片推送）"""
     td = trade_date or latest_trading_day()
@@ -239,6 +255,7 @@ def sync_daily_to_feishu(
         broker_alerts,
         card_title=card_title,
         include_picks=include_picks,
+        live_news=live_news,
     )
 
     webhook_url = os.environ.get("WEBHOOK_FEISHU", "").strip()
