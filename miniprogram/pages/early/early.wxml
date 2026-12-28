@@ -1,7 +1,7 @@
 <view class="landing-page">
   <view class="hero-bg">
     <view class="brand-header">
-      <text class="brand-title">鲸鱼量化笔记</text>
+      <text class="brand-title">鲸鱼看盘笔记</text>
       <text class="brand-slogan">公开数据指标学习 · 量化模型笔记</text>
     </view>
 

@@ -1,4 +1,4 @@
-// 鲸鱼量化笔记 - 统一网络请求封装（优先连 FastAPI 真后端，断网/未启动后端自动无缝切离线引擎）
+// 鲸鱼看盘笔记 - 统一网络请求封装（优先连 FastAPI 真后端，断网/未启动后端自动无缝切离线引擎）
 const config = require('./config');
 const mock = require('./mockData');
 
@@ -65,7 +65,7 @@ module.exports = {
         const early = mock.runEarlyStrategyLocal();
         const shortS = mock.runShortStrategyLocal();
         return {
-          brand: { name: '鲸鱼量化笔记', slogan: '公开数据指标学习 · 量化模型笔记' },
+          brand: { name: '鲸鱼看盘笔记', slogan: '公开数据指标学习 · 量化模型笔记' },
           data_source: 'local_engine',
           updated_at: '离线演示',
           quant_summary: {

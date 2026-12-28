@@ -3,7 +3,7 @@
   <view class="hero-bg">
     <view class="brand-header">
       <view class="brand-title-row">
-        <text class="brand-title">鲸鱼量化笔记</text>
+        <text class="brand-title">鲸鱼看盘笔记</text>
         <text class="brand-badge" bindtap="goLab">参数实验室 ⚙</text>
       </view>
       <text class="brand-slogan">{{tradingSessionLabel || '公开数据指标学习 · 量化模型笔记'}} · {{dataSource === 'eastmoney_live' ? '🟢 实时同步' : (dataSource === 'demo_snapshot' ? '🟡 演示数据' : '⚪ 离线引擎')}}</text>
@@ -167,7 +167,7 @@
     </view>
 
     <view class="disclaimer">
-      免责声明：鲸鱼量化笔记仅用于公开市场历史数据整理、技术指标学习与条件筛选模型研究记录，不构成任何证券投资咨询、荐股或买卖建议。
+      免责声明：鲸鱼看盘笔记仅用于公开市场历史数据整理、技术指标学习与条件筛选模型研究记录，不构成任何证券投资咨询、荐股或买卖建议。
     </view>
   </view>
 </view>

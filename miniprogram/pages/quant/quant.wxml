@@ -2,7 +2,7 @@
   <view class="hero-bg">
     <view class="brand-header">
       <view class="brand-title-row">
-        <text class="brand-title">鲸鱼量化笔记</text>
+        <text class="brand-title">鲸鱼看盘笔记</text>
         <text class="brand-badge" bindtap="goLab">自定义参数 ⚙</text>
       </view>
       <text class="brand-slogan">公开数据指标学习 · 量化模型笔记</text>

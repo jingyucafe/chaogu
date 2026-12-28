@@ -1,9 +1,9 @@
 const config = require('./utils/config');
 
-// 鲸鱼量化笔记 - 全局入口与用户态管理
+// 鲸鱼看盘笔记 - 全局入口与用户态管理
 App({
   globalData: {
-    brandName: '鲸鱼量化笔记',
+    brandName: '鲸鱼看盘笔记',
     brandSlogan: '公开数据指标学习 · 量化模型笔记',
     user: null,
     token: '',
