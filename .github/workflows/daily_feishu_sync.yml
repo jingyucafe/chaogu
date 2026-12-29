@@ -67,6 +67,7 @@ jobs:
           else
             CRON="${{ github.event.schedule }}"
             FORCE_FLAG=""
+            BJT_HM=$(TZ=Asia/Shanghai date +%H%M)
             if [ "$CRON" = "47 23 * * 0-4" ]; then
               SLOT="morning"
             elif [ "$CRON" = "27 6 * * 1-5" ]; then
@@ -74,6 +75,14 @@ jobs:
             else
               SLOT="close"
             fi
+            # 若 GitHub 免费队列大幅延迟（如跨午夜到凌晨），自动按当前实际北京时间修正为最贴合的时段，避免凌晨发盘后卡
+            if [ "$BJT_HM" -ge 0600 ] && [ "$BJT_HM" -lt 1130 ]; then
+              SLOT="morning"
+            elif [ "$BJT_HM" -ge 1330 ] && [ "$BJT_HM" -lt 1530 ]; then
+              SLOT="tail"
+            elif [ "$BJT_HM" -ge 1530 ] && [ "$BJT_HM" -lt 2330 ]; then
+              SLOT="close"
+            fi
           fi
-          echo "Running slot=${SLOT} force=${FORCE_FLAG}"
+          echo "Running slot=${SLOT} force=${FORCE_FLAG} (BJT=$(TZ=Asia/Shanghai date '+%F %T'))"
           python3 backend/scripts/run_daily_feishu_job.py --slot "${SLOT}" ${FORCE_FLAG}
