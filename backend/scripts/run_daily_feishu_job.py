@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
-"""鲸鱼智投 - 云端全自动每日飞书同步执行器（供 GitHub Actions / 服务器 Cron 调用）
+"""鲸鱼智投 v4.0 - 机构级飞书 4 表联动 + 全景卡片同步执行器
 
-支持 4 个时段模式：
-  - morning : 北京时间 08:20 — 隔夜全球 8 大资产 + 盘前公告淘金/避雷 + 财经早读核心结论
-  - tail    : 北京时间 14:36 — 尾盘 8 条核心规则 + 第 0 条情绪熔断 + CYQ 止盈止损精选
-  - close   : 北京时间 17:36 — 首席观点 + 龙虎榜买卖前五席位穿透复盘
-  - all     : 一次执行全部（最适合手动首次测试验证）
-
-内置 A 股 2026~2027 交易日历校验：周末与法定节假日休市自动静默跳过（加 --force 可强制测试）。
+彻底修复：
+1. 尾盘选股改调完整两阶段扫描 `scan_tail_live()`（新浪主源+Tushare Pro双源K线 + CYQ筹码 + 30日公告排雷 + 第0条情绪温度），杜绝选股归零；
+2. 同步写入 4 张飞书多维表格：尾盘选股台账 + 深度投研全文库 + 龙虎榜席位穿透台账 + 全球资产与行业资金流看板；
+3. 自动附带当日最新 5 条实时财经重点快讯。
 """
 
 import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
@@ -24,18 +21,30 @@ from app.env_loader import load_local_env
 
 load_local_env()
 
-from app.data.provider import get_live_spot_and_sectors
+from app.data.live_fetcher import (
+    fetch_global_assets_board,
+    fetch_lhb_and_ladder,
+    fetch_live_news,
+    fetch_sector_rankings,
+)
 from app.data.trading_calendar import is_a_share_trading_day, latest_trading_day
 from app.database import init_db
 from app.services import content_generator
 from app.services.feishu_sync import sync_daily_to_feishu
-from app.strategies.tail_session import run_tail_strategy
+from app.strategies.live_pipeline import scan_tail_live
+
+
+def _safe_call(fn, default):
+    try:
+        return fn()
+    except Exception:
+        return default
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="鲸鱼智投每日定时飞书同步执行器")
+    parser = argparse.ArgumentParser(description="鲸鱼智投 v4.0 机构级每日飞书同步执行器")
     parser.add_argument("--slot", choices=["morning", "tail", "close", "all"], default="all")
-    parser.add_argument("--force", action="store_true", help="忽略休市日历，强制执行（用于周末或手动测试）")
+    parser.add_argument("--force", action="store_true", help="忽略休市日历强制执行")
     args = parser.parse_args()
 
     if not args.force and not is_a_share_trading_day():
@@ -47,42 +56,39 @@ def main() -> None:
     tail_res: Dict[str, Any] = {}
     articles: List[Dict[str, Any]] = []
     include_picks = False
-    card_title = f"🐳 鲸鱼智投每日选股与深度复盘 ({td})"
+    lhb_data: Optional[Dict[str, Any]] = None
+    global_board: Dict[str, Dict[str, Any]] = _safe_call(fetch_global_assets_board, {})
+    sectors: Dict[str, Dict[str, Any]] = _safe_call(fetch_sector_rankings, {})
+    live_news: List[Dict[str, Any]] = _safe_call(lambda: fetch_live_news("7x24", page_size=8), [])
+    card_title = f"🐳 鲸鱼智投机构级全景复盘与精选 ({td})"
 
     if args.slot == "morning":
         art = content_generator.generate_daily_morning_brief()
         articles = [{"column_key": "morning", "column_title": "财经早读", "article": art}]
-        card_title = f"☀️ 鲸鱼智投 · 盘前财经早读与公告排雷 ({td})"
+        card_title = f"☀️ 鲸鱼智投 · 盘前财经早读、全球资产与公告排雷 ({td})"
     elif args.slot == "tail":
-        spot = get_live_spot_and_sectors(force_refresh=True)
-        tail_res = run_tail_strategy(spot["stocks"])
+        tail_res = scan_tail_live(save_snapshot=True, lock_snapshot=False, force_refresh=True)
         include_picks = True
-        card_title = f"🎯 鲸鱼智投 · 14:36 尾盘 8 条规则精选 ({td})"
+        card_title = f"🎯 鲸鱼智投 · 14:30 尾盘 8 条核心规则精选与CYQ止盈止损 ({td})"
     elif args.slot == "close":
+        lhb_data = _safe_call(lambda: fetch_lhb_and_ladder(penetrate_seats=True), None)
         chief_art = content_generator.generate_daily_chief_insight()
         lhb_art = content_generator.generate_daily_lhb_review()
         articles = [
             {"column_key": "chief", "column_title": "首席观点", "article": chief_art},
             {"column_key": "lhb", "column_title": "龙虎榜席位穿透", "article": lhb_art},
         ]
-        card_title = f"🏛 鲸鱼智投 · 盘后首席观点与龙虎榜穿透 ({td})"
+        card_title = f"🏛 鲸鱼智投 · 盘后首席观点、龙虎榜席位穿透与资金流复盘 ({td})"
     else:  # all
-        spot = get_live_spot_and_sectors(force_refresh=True)
-        tail_res = run_tail_strategy(spot["stocks"])
+        tail_res = scan_tail_live(save_snapshot=True, lock_snapshot=False, force_refresh=True)
         include_picks = True
+        lhb_data = _safe_call(lambda: fetch_lhb_and_ladder(penetrate_seats=True), None)
         articles = [
             {"column_key": "morning", "column_title": "财经早读", "article": content_generator.generate_daily_morning_brief()},
             {"column_key": "chief", "column_title": "首席观点", "article": content_generator.generate_daily_chief_insight()},
             {"column_key": "lhb", "column_title": "龙虎榜席位穿透", "article": content_generator.generate_daily_lhb_review()},
         ]
-        card_title = f"🐳 鲸鱼智投 · 每日精选与三大深度投研全报 ({td})"
-
-    live_news: List[Dict[str, Any]] = []
-    try:
-        from app.data.live_fetcher import fetch_live_news
-        live_news = fetch_live_news("7x24", page_size=8) or []
-    except Exception:
-        live_news = []
+        card_title = f"🐳 鲸鱼智投 · 机构级全量精选、龙虎榜穿透与三大深研 ({td})"
 
     res = sync_daily_to_feishu(
         tail_result=tail_res,
@@ -91,16 +97,23 @@ def main() -> None:
         card_title=card_title,
         include_picks=include_picks,
         live_news=live_news,
+        lhb_data=lhb_data,
+        global_board=global_board,
+        sectors=sectors,
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
 
     if res.get("dry_run"):
-        print("\n⚠ 当前处于 dry_run 预演模式（未检测到 WEBHOOK_FEISHU 或 Bitable 密钥）。请在 GitHub Secrets 或 backend/.env 填入密钥。")
+        print("\n⚠ 当前处于 dry_run 预演模式（未检测到飞书密钥）。")
     elif res.get("errors"):
         print(f"\n❌ 飞书同步存在错误：{res['errors']}", file=sys.stderr)
         sys.exit(1)
     else:
-        print(f"\n✅ 飞书同步成功！slot={args.slot} webhook_sent={res['webhook_sent']} picks={res['bitable_picks_written']} research={res['bitable_research_written']}")
+        print(
+            f"\n✅ 飞书 v4.0 同步成功！slot={args.slot} webhook_sent={res['webhook_sent']} "
+            f"picks={res['bitable_picks_written']} research={res['bitable_research_written']} "
+            f"lhb={res['bitable_lhb_written']} macro={res['bitable_macro_written']}"
+        )
 
 
 if __name__ == "__main__":

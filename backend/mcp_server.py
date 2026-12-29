@@ -135,11 +135,11 @@ def _get_latest_articles() -> List[Dict[str, Any]]:
 def _call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     init_db()
     if name == "jingyu_tail_screen":
-        from app.config import STRATEGY_PRESETS, TailStrategyParams
+        from app.config import DEFAULT_TAIL_PARAMS, STRATEGY_PRESETS, TailStrategyParams
+        from app.strategies.live_pipeline import scan_tail_live
         preset = args.get("preset")
-        params = TailStrategyParams(**STRATEGY_PRESETS[preset]["params"]) if preset in STRATEGY_PRESETS else None
-        spot = get_live_spot_and_sectors(force_refresh=False)
-        res = run_tail_strategy(spot["stocks"], params)
+        params = TailStrategyParams(**STRATEGY_PRESETS[preset]["params"]) if preset in STRATEGY_PRESETS else DEFAULT_TAIL_PARAMS
+        res = scan_tail_live(params=params, save_snapshot=False, lock_snapshot=False, force_refresh=False)
         return {
             "trade_date": latest_trading_day(),
             "preset": preset or "default",
@@ -186,8 +186,8 @@ def _call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         return {"column": col, "regenerated": False, "article": art}
 
     if name == "jingyu_sync_feishu":
-        spot = get_live_spot_and_sectors(force_refresh=False)
-        tail_res = run_tail_strategy(spot["stocks"])
+        from app.strategies.live_pipeline import scan_tail_live
+        tail_res = scan_tail_live(save_snapshot=False, lock_snapshot=False, force_refresh=False)
         arts = _get_latest_articles() if args.get("include_research", True) else []
         from app.services.broker_sync import get_enriched_positions_summary
         port = get_enriched_positions_summary("whale_admin")

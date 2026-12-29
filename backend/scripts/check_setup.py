@@ -75,14 +75,12 @@ def main() -> None:
 
     if args.test_feishu:
         print("\n--- 正在执行飞书同步测试 ---")
-        from app.data.provider import get_live_spot_and_sectors
         from app.data.seed_data import RESEARCH_COLUMNS
         from app.database import list_db_research_articles
         from app.services.feishu_sync import sync_daily_to_feishu
-        from app.strategies.tail_session import run_tail_strategy
+        from app.strategies.live_pipeline import scan_tail_live
 
-        spot = get_live_spot_and_sectors(force_refresh=False)
-        tail_res = run_tail_strategy(spot["stocks"])
+        tail_res = scan_tail_live(save_snapshot=False, lock_snapshot=False, force_refresh=False)
         arts = []
         for k, title in [("morning", "财经早读"), ("chief", "首席观点"), ("lhb", "龙虎榜复盘")]:
             db_a = list_db_research_articles(k, limit=1)

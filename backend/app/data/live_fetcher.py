@@ -266,8 +266,57 @@ def fetch_sector_rankings() -> Dict[str, Dict[str, Any]]:
     }
 
 
-def fetch_stock_kline(code: str, limit: int = 65) -> List[Dict[str, Any]]:
-    """抓取单只股票真实前复权日 K 线（优先腾讯财经，全球直连极速稳定）"""
+def _parse_sina_jsonp_array(text: str) -> List[Dict[str, Any]]:
+    start = text.find("[")
+    end = text.rfind("]")
+    if start < 0 or end <= start:
+        return []
+    try:
+        data = json.loads(text[start : end + 1])
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def _fetch_kline_sina(code: str, limit: int = 65) -> List[Dict[str, Any]]:
+    sym = tx_symbol(code)
+    url = "https://quotes.sina.cn/cn/api/jsonp_v2.php/var%20_k=/CN_MarketDataService.getKLineData"
+    with _client(timeout=8.0, referer="https://finance.sina.com.cn/") as client:
+        resp = client.get(url, params={"symbol": sym, "scale": 240, "ma": "no", "datalen": limit})
+        resp.raise_for_status()
+        rows = _parse_sina_jsonp_array(resp.text)
+
+    klines: List[Dict[str, Any]] = []
+    prev_close = 0.0
+    for r in rows:
+        open_p = round(_safe_float(r.get("open")), 2)
+        close_p = round(_safe_float(r.get("close")), 2)
+        high_p = round(_safe_float(r.get("high")), 2)
+        low_p = round(_safe_float(r.get("low")), 2)
+        vol_shares = _safe_float(r.get("volume"))
+        vol_lots = int(vol_shares / 100.0) if vol_shares > 10000 else int(vol_shares)
+        if close_p <= 0:
+            continue
+        pct = round((close_p - prev_close) / prev_close * 100, 2) if prev_close > 0 else 0.0
+        amt_raw = _safe_float(r.get("amount"))
+        amount = round(amt_raw / 1e8, 2) if amt_raw > 0 else round(vol_lots * close_p * 100 / 1e8, 2)
+        klines.append(
+            {
+                "date": str(r.get("day", ""))[:10],
+                "open": open_p,
+                "close": close_p,
+                "high": high_p,
+                "low": low_p,
+                "volume": max(vol_lots, 1),
+                "amount": amount,
+                "pct": pct,
+            }
+        )
+        prev_close = close_p
+    return klines
+
+
+def _fetch_kline_tencent(code: str, limit: int = 65) -> List[Dict[str, Any]]:
     sym = tx_symbol(code)
     url = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get"
     with _client(timeout=8.0, referer="https://gu.qq.com/") as client:
@@ -304,82 +353,123 @@ def fetch_stock_kline(code: str, limit: int = 65) -> List[Dict[str, Any]]:
     return klines
 
 
-def fetch_stock_intraday(code: str) -> Dict[str, Any]:
-    """抓取个股当日真实 1 分钟分时曲线 + 实时精确量比（腾讯财经）"""
+def fetch_stock_kline(code: str, limit: int = 65) -> List[Dict[str, Any]]:
+    """抓取单只股票真实日 K 线（三源容灾：新浪财经主源 -> Tushare Pro -> 腾讯财经）"""
+    # 1. 新浪财经（全球云端直连稳定 HTTP 200）
+    try:
+        ks = _fetch_kline_sina(code, limit=limit)
+        if len(ks) >= 15:
+            return ks
+    except Exception:
+        pass
+
+    # 2. Tushare Pro（如已配置 TUSHARE_TOKEN 自动兜底）
+    try:
+        from app.data.multi_source_adapter import get_multi_source_adapter
+        ts_client = get_multi_source_adapter().tushare
+        if ts_client.enabled:
+            ks = ts_client.fetch_daily_kline(code, limit=limit)
+            if len(ks) >= 15:
+                return ks
+    except Exception:
+        pass
+
+    # 3. 腾讯财经兜底
+    return _fetch_kline_tencent(code, limit=limit)
+
+
+def _fetch_qt_quote(code: str) -> Dict[str, Any]:
     sym = tx_symbol(code)
-    url = "https://web.ifzq.gtimg.cn/appstock/app/minute/query"
-    with _client(timeout=8.0, referer="https://gu.qq.com/") as client:
-        resp = client.get(url, params={"code": sym})
-        resp.raise_for_status()
-        node = (resp.json().get("data") or {}).get(sym) or {}
+    try:
+        with _client(timeout=6.0, referer="https://gu.qq.com/") as client:
+            resp = client.get(f"https://qt.gtimg.cn/q={sym}")
+            resp.raise_for_status()
+            txt = resp.text
+            if '="' not in txt:
+                return {}
+            parts = txt.split('="', 1)[1].split('"', 1)[0].split("~")
+            if len(parts) < 50:
+                return {}
+            return {
+                "name": parts[1],
+                "price": round(_safe_float(parts[3]), 2),
+                "pre_close": round(_safe_float(parts[4]), 2),
+                "pct": round(_safe_float(parts[32]), 2),
+                "turnover": round(_safe_float(parts[38]), 2),
+                "market_cap": round(_safe_float(parts[44]), 2),
+                "real_vol_ratio": round(_safe_float(parts[49]), 2),
+            }
+    except Exception:
+        return {}
 
-    qt_arr = (node.get("qt") or {}).get(sym) or []
-    pre_close = _safe_float(qt_arr[4]) if len(qt_arr) > 4 else 0.0
-    real_vol_ratio = _safe_float(qt_arr[49], 0.0) if len(qt_arr) > 49 else 0.0
-    real_name = str(qt_arr[1]) if len(qt_arr) > 1 else ""
-    real_price = _safe_float(qt_arr[3]) if len(qt_arr) > 3 else 0.0
-    real_pct = _safe_float(qt_arr[32]) if len(qt_arr) > 32 else 0.0
-    real_turnover = _safe_float(qt_arr[38]) if len(qt_arr) > 38 else 0.0
-    real_mkt_cap = _safe_float(qt_arr[44]) if len(qt_arr) > 44 else 0.0
 
-    raw_mins = (node.get("data") or {}).get("data") or []
-    if not raw_mins or pre_close <= 0:
-        return {
-            "points": [],
-            "tail_15m_jump": 0.0,
-            "above_avg_ratio": 0.78,
-            "is_tail_spike": False,
-            "real_vol_ratio": real_vol_ratio,
-        }
+def fetch_stock_intraday(code: str) -> Dict[str, Any]:
+    """抓取个股当日真实分时曲线 + 实时精确量比（优先新浪5分钟分时 + 腾讯实时盘口）"""
+    sym = tx_symbol(code)
+    qt = _fetch_qt_quote(code)
+    pre_close = qt.get("pre_close", 0.0)
+    real_vol_ratio = qt.get("real_vol_ratio", 0.0)
 
-    parsed: List[Dict[str, Any]] = []
-    above_cnt = 0
-    for line in raw_mins:
-        parts = str(line).split()
-        if len(parts) < 4:
-            continue
-        hhmm = f"{parts[0][:2]}:{parts[0][2:4]}"
-        price = _safe_float(parts[1])
-        cum_vol = _safe_float(parts[2])
-        cum_amt = _safe_float(parts[3])
-        avg_p = (cum_amt / (cum_vol * 100.0)) if cum_vol > 0 else price
-        pct = round((price - pre_close) / pre_close * 100, 2)
-        if price >= avg_p * 0.999:
-            above_cnt += 1
-        parsed.append({"time": hhmm, "price": round(price, 2), "avg": round(avg_p, 2), "pct": pct})
-
-    if not parsed:
-        return {
-            "points": [],
-            "tail_15m_jump": 0.0,
-            "above_avg_ratio": 0.78,
-            "is_tail_spike": False,
-            "real_vol_ratio": real_vol_ratio,
-        }
-
-    p_1415 = next((p for p in parsed if p["time"] >= "14:15"), parsed[max(0, len(parsed) - 16)])
-    p_1430 = next((p for p in reversed(parsed) if p["time"] <= "14:35"), parsed[-1])
-    tail_15m_jump = round(p_1430["pct"] - p_1415["pct"], 2)
-    above_avg_ratio = round(above_cnt / max(len(parsed), 1), 2)
-
-    step = max(1, len(parsed) // 12)
-    sampled = parsed[::step]
-    if sampled[-1] != parsed[-1]:
-        sampled.append(parsed[-1])
+    # 1. 新浪 5 分钟分时（全球稳定 HTTP 200）
+    try:
+        url = "https://quotes.sina.cn/cn/api/jsonp_v2.php/var%20_m=/CN_MarketDataService.getKLineData"
+        with _client(timeout=8.0, referer="https://finance.sina.com.cn/") as client:
+            resp = client.get(url, params={"symbol": sym, "scale": 5, "ma": "no", "datalen": 48})
+            resp.raise_for_status()
+            rows = _parse_sina_jsonp_array(resp.text)
+        if rows:
+            latest_day = str(rows[-1].get("day", ""))[:10]
+            day_rows = [r for r in rows if str(r.get("day", ""))[:10] == latest_day]
+            if pre_close <= 0 and day_rows:
+                pre_close = _safe_float(day_rows[0].get("open"))
+            parsed: List[Dict[str, Any]] = []
+            cum_v = 0.0
+            cum_a = 0.0
+            above_cnt = 0
+            for r in day_rows:
+                hhmm = str(r.get("day", ""))[11:16]
+                price = _safe_float(r.get("close"))
+                v = _safe_float(r.get("volume"))
+                a = _safe_float(r.get("amount")) or (price * v)
+                cum_v += v
+                cum_a += a
+                avg_p = (cum_a / cum_v) if cum_v > 0 else price
+                pct = round((price - pre_close) / pre_close * 100, 2) if pre_close > 0 else 0.0
+                if price >= avg_p * 0.999:
+                    above_cnt += 1
+                parsed.append({"time": hhmm, "price": round(price, 2), "avg": round(avg_p, 2), "pct": pct})
+            if parsed:
+                p_1415 = next((p for p in parsed if p["time"] >= "14:15"), parsed[max(0, len(parsed) - 4)])
+                p_1430 = next((p for p in reversed(parsed) if p["time"] <= "14:40"), parsed[-1])
+                tail_15m_jump = round(p_1430["pct"] - p_1415["pct"], 2)
+                above_avg_ratio = round(above_cnt / max(len(parsed), 1), 2)
+                step = max(1, len(parsed) // 12)
+                sampled = parsed[::step]
+                if sampled[-1] != parsed[-1]:
+                    sampled.append(parsed[-1])
+                return {
+                    "points": sampled,
+                    "tail_15m_jump": tail_15m_jump,
+                    "above_avg_ratio": above_avg_ratio,
+                    "is_tail_spike": tail_15m_jump >= 2.2 and above_avg_ratio < 0.65,
+                    "real_vol_ratio": round(real_vol_ratio, 2),
+                    "real_quote": {
+                        "name": qt.get("name", ""),
+                        "price": qt.get("price", parsed[-1]["price"]),
+                        "pct": qt.get("pct", parsed[-1]["pct"]),
+                        "turnover": qt.get("turnover", 0.0),
+                        "market_cap": qt.get("market_cap", 0.0),
+                    },
+                }
+    except Exception:
+        pass
 
     return {
-        "points": sampled,
-        "tail_15m_jump": tail_15m_jump,
-        "above_avg_ratio": above_avg_ratio,
-        "is_tail_spike": tail_15m_jump >= 2.2 and above_avg_ratio < 0.65,
+        "points": [],
+        "tail_15m_jump": 0.0,
+        "above_avg_ratio": 0.78,
+        "is_tail_spike": False,
         "real_vol_ratio": round(real_vol_ratio, 2),
-        "real_quote": {
-            "name": real_name,
-            "price": round(real_price, 2),
-            "pct": round(real_pct, 2),
-            "turnover": round(real_turnover, 2),
-            "market_cap": round(real_mkt_cap, 2),
-        },
     }
 
 
@@ -733,6 +823,25 @@ def fetch_lhb_and_ladder(trade_date_compact: Optional[str] = None, penetrate_sea
                 },
             )
             rows = (lhb_resp.json().get("result") or {}).get("data") or []
+            lhb_effective_date = iso_date
+            if not rows:
+                # 盘中或16:45前当日龙虎榜尚未公布，自动追溯最近一个已公布龙虎榜的交易日
+                latest_resp = client.get(
+                    "https://datacenter-web.eastmoney.com/api/data/v1/get",
+                    params={
+                        "sortColumns": "TRADE_DATE,BILLBOARD_NET_AMT",
+                        "sortTypes": "-1,-1",
+                        "pageSize": 25,
+                        "pageNumber": 1,
+                        "reportName": "RPT_DAILYBILLBOARD_DETAILSNEW",
+                        "columns": "SECURITY_CODE,SECURITY_NAME_ABBR,TRADE_DATE,EXPLANATION,BILLBOARD_NET_AMT,CHANGE_RATE",
+                    },
+                )
+                latest_rows = (latest_resp.json().get("result") or {}).get("data") or []
+                if latest_rows and latest_rows[0].get("TRADE_DATE"):
+                    lhb_effective_date = str(latest_rows[0]["TRADE_DATE"])[:10]
+                    rows = [r for r in latest_rows if str(r.get("TRADE_DATE", ""))[:10] == lhb_effective_date]
+            iso_date = lhb_effective_date
             seen = set()
             for row in rows:
                 code = str(row.get("SECURITY_CODE") or "").zfill(6)
@@ -750,6 +859,7 @@ def fetch_lhb_and_ladder(trade_date_compact: Optional[str] = None, penetrate_sea
                         "pct": chg,
                         "net_buy": f"{net_amt:.2f}亿元",
                         "reason": str(row.get("EXPLANATION") or "日涨幅偏离值达标上榜"),
+                        "lhb_date": lhb_effective_date,
                     }
                 )
                 if len(top_funds) >= 8:
