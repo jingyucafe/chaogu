@@ -1,0 +1,15 @@
+<view class="nf-root {{customClass}}" style="{{customStyle}}">
+  <text wx:if="{{prefix}}" class="nf-affix nf-prefix">{{prefix}}</text>
+  <block wx:for="{{tokens}}" wx:key="key">
+    <view wx:if="{{item.isDigit}}" class="nf-col">
+      <view
+        class="nf-track"
+        style="transform: translate3d(0, -{{item.digit * 10}}%, 0); transition-duration: {{ready ? item.duration : 0}}ms; transition-delay: {{ready ? item.delay : 0}}ms;"
+      >
+        <text class="nf-digit" wx:for="{{digits}}" wx:for-item="d" wx:key="*this">{{d}}</text>
+      </view>
+    </view>
+    <text wx:else class="nf-symbol">{{item.char}}</text>
+  </block>
+  <text wx:if="{{suffix}}" class="nf-affix nf-suffix">{{suffix}}</text>
+</view>

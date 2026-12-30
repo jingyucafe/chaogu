@@ -142,14 +142,17 @@
   font-weight: 800;
 }
 
-.funnel-item {
+.funnel-item-wrap {
+  padding: 14rpx 16rpx 16rpx;
+  background: #FFF9F8;
+  border-radius: 14rpx;
+  margin-bottom: 12rpx;
+}
+
+.funnel-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14rpx 16rpx;
-  background: #FFF9F8;
-  border-radius: 14rpx;
-  margin-bottom: 10rpx;
 }
 
 .funnel-stage {

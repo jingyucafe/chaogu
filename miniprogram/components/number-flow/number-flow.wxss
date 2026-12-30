@@ -1,0 +1,69 @@
+.nf-root {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  line-height: 1.15;
+  vertical-align: baseline;
+}
+
+.nf-col {
+  display: inline-block;
+  position: relative;
+  height: 1.15em;
+  width: 0.62em;
+  overflow: hidden;
+  vertical-align: bottom;
+  /* 上下柔光渐隐遮罩，复刻 NumberFlow 滚轮进出景深 */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000000 14%,
+    #000000 86%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000000 14%,
+    #000000 86%,
+    transparent 100%
+  );
+}
+
+.nf-track {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+  /* Bézier Easing: ease-out-expo (0.16, 1, 0.3, 1) — 起步迅捷，落位丝滑 */
+  transition-property: transform;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nf-digit {
+  display: block;
+  height: 1.15em;
+  line-height: 1.15em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.nf-symbol {
+  display: inline-block;
+  line-height: 1.15em;
+  padding: 0 1rpx;
+}
+
+.nf-affix {
+  display: inline-block;
+  line-height: 1.15em;
+}
+
+.nf-prefix {
+  margin-right: 2rpx;
+}
+
+.nf-suffix {
+  margin-left: 2rpx;
+}

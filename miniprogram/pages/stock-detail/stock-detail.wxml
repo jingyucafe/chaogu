@@ -1,11 +1,19 @@
 <view class="stock-page" wx:if="{{diag}}">
-  <!-- 顶部行情卡片 -->
+  <!-- 顶部行情卡片（React Bits 低速底图 + Liquid Glass KPI + Magic UI 一键复制 + NumberFlow 滚动报价） -->
   <view class="hero-bg">
-    <view class="stock-head">
+    <view class="stock-head motion-enter">
       <view>
-        <view class="flex-row">
+        <view class="flex-row" style="gap:10rpx;flex-wrap:wrap">
           <text class="st-name">{{diag.stock.name}}</text>
-          <text class="st-code">{{diag.stock.code}}</text>
+          <!-- Magic UI 风格一键复制代码微交互按钮 -->
+          <animate-button
+            variant="chip"
+            icon="📋"
+            text="{{diag.stock.code}}"
+            successText="已复制"
+            status="{{copyStatus}}"
+            bind:tapbtn="copyStockCode"
+          />
         </view>
         <text class="st-sector">{{diag.stock.sector}}（板块 {{diag.stock.sector_pct>=0?'+':''}}{{diag.stock.sector_pct}}%）</text>
         <view class="inst-badge-row" wx:if="{{diag.review.inst_badges && diag.review.inst_badges.length > 0}}">
@@ -13,43 +21,69 @@
         </view>
       </view>
       <view class="head-actions">
-        <view class="wl-btn {{inWatchlist ? 'wl-btn-active' : ''}}" bindtap="toggleWatchlist">
+        <view class="wl-btn motion-press {{inWatchlist ? 'wl-btn-active' : 'liquid-pill'}} {{wlPop ? 'wl-pop' : ''}}" bindtap="toggleWatchlist">
           {{inWatchlist ? '★ 已加自选' : '☆ 加自选'}}
         </view>
-        <view class="paper-btn" bindtap="addPaperPosition">📝 加入研究账本</view>
+        <!-- Animate UI 三态微交互按钮：idle -> loading -> success ✓ -->
+        <animate-button
+          variant="warm"
+          icon="📝"
+          text="加入研究账本"
+          loadingText="记入中..."
+          successText="已加入账本"
+          status="{{paperStatus}}"
+          bind:tapbtn="addPaperPosition"
+        />
       </view>
     </view>
 
-    <view class="price-row">
-      <text class="big-price {{diag.stock.pct>=0?'text-up':'text-down'}}">{{diag.stock.price}}</text>
-      <text class="big-pct {{diag.stock.pct>=0?'text-up':'text-down'}}">{{diag.stock.pct>=0?'+':''}}{{diag.stock.pct}}%</text>
-      <view class="score-pill">因子匹配 {{diag.review.score}} 分</view>
+    <view class="price-row motion-enter stagger-1">
+      <number-flow
+        value="{{diag.stock.price}}"
+        decimals="{{2}}"
+        customClass="big-price {{diag.stock.pct>=0?'text-up':'text-down'}}"
+      />
+      <number-flow
+        value="{{diag.stock.pct}}"
+        decimals="{{2}}"
+        showPlus="{{true}}"
+        suffix="%"
+        customClass="big-pct {{diag.stock.pct>=0?'text-up':'text-down'}}"
+      />
+      <view class="score-pill liquid-pill">
+        <text>因子匹配 </text>
+        <number-flow value="{{diag.review.score}}" decimals="{{0}}" suffix=" 分" />
+      </view>
     </view>
 
-    <view class="kv-grid">
+    <view class="kv-grid liquid-glass motion-enter stagger-2">
       <view class="kv-box">
         <text class="kv-lbl">量比</text>
-        <text class="kv-val">{{diag.stock.volume_ratio}}</text>
+        <text class="kv-val tabular-nums">{{diag.stock.volume_ratio}}</text>
       </view>
       <view class="kv-box">
         <text class="kv-lbl">换手率</text>
-        <text class="kv-val">{{diag.stock.turnover}}%</text>
+        <text class="kv-val tabular-nums">{{diag.stock.turnover}}%</text>
       </view>
       <view class="kv-box">
         <text class="kv-lbl">流通市值</text>
-        <text class="kv-val">{{diag.stock.market_cap}}亿</text>
+        <text class="kv-val tabular-nums">{{diag.stock.market_cap}}亿</text>
       </view>
       <view class="kv-box">
         <text class="kv-lbl">成交额</text>
-        <text class="kv-val">{{diag.stock.amount}}亿</text>
+        <text class="kv-val tabular-nums">{{diag.stock.amount}}亿</text>
       </view>
     </view>
   </view>
 
   <view class="page-pad">
-    <!-- 指标切换：十全十美 vs 趋势通道 -->
-    <view class="card chart-card">
+    <!-- 指标切换：Motion layoutId 风格连续滑行分段滑块 -->
+    <view class="card chart-card motion-enter stagger-3">
       <view class="mode-tabs">
+        <view
+          class="mode-slider"
+          style="transform: translate3d({{mode==='qushiwang' ? '100%' : '0%'}}, 0, 0);"
+        ></view>
         <view class="mode-tab {{mode==='shiquanshimei'?'mode-active':''}}" data-mode="shiquanshimei" bindtap="switchMode">
           十全十美指标
         </view>
@@ -59,11 +93,11 @@
       </view>
 
       <!-- 当前指标结论条 -->
-      <view class="signal-bar" wx:if="{{mode==='shiquanshimei'}}">
+      <view class="signal-bar signal-swap" wx:if="{{mode==='shiquanshimei'}}">
         <text class="sig-badge" style="background:{{diag.shiquanshimei.current.color}}">{{diag.shiquanshimei.current.label}}</text>
         <text class="sig-desc">{{diag.shiquanshimei.current.reason}}</text>
       </view>
-      <view class="signal-bar" wx:else>
+      <view class="signal-bar signal-swap" wx:else>
         <text class="sig-badge" style="background:{{diag.qushiwang.current.color}}">{{diag.qushiwang.current.label}} · {{diag.qushiwang.current.score}}分</text>
         <text class="sig-desc">快线 {{diag.qushiwang.current.fast}} / 慢线 {{diag.qushiwang.current.slow}} · 上轨 {{diag.qushiwang.current.upper}}</text>
       </view>
@@ -81,7 +115,7 @@
     </view>
 
     <!-- 复检 5 维条件体检报告 -->
-    <view class="card">
+    <view class="card motion-enter stagger-4">
       <view class="sec-head">🛡 5 维量化因子检查明细</view>
       <view class="dim-item" wx:for="{{diag.review.dimensions}}" wx:key="key">
         <view class="flex-between">
@@ -92,31 +126,34 @@
       </view>
     </view>
 
-    <!-- CYQ 筹码分布概览 -->
-    <view class="card" wx:if="{{diag.cyq}}">
+    <!-- CYQ 筹码分布概览（NumberFlow 滚动指标 + Magic UI 获利盘占比进度条） -->
+    <view class="card motion-enter stagger-5" wx:if="{{diag.cyq}}">
       <view class="sec-head">🧱 CYQ 筹码分布（换手衰减模型）</view>
       <view class="kv-grid" style="background:#FFF9F8">
         <view class="kv-box">
           <text class="kv-lbl">当前获利盘</text>
-          <text class="kv-val text-up">{{diag.cyq.profit_ratio}}%</text>
+          <number-flow value="{{diag.cyq.profit_ratio}}" decimals="{{1}}" suffix="%" customClass="kv-val text-up" />
         </view>
         <view class="kv-box">
           <text class="kv-lbl">平均成本</text>
-          <text class="kv-val">¥{{diag.cyq.avg_cost}}</text>
+          <number-flow value="{{diag.cyq.avg_cost}}" decimals="{{2}}" prefix="¥" customClass="kv-val" />
         </view>
         <view class="kv-box">
           <text class="kv-lbl">90%集中度</text>
-          <text class="kv-val">{{diag.cyq.concentration_90}}%</text>
+          <number-flow value="{{diag.cyq.concentration_90}}" decimals="{{1}}" suffix="%" customClass="kv-val" />
         </view>
         <view class="kv-box">
           <text class="kv-lbl">筹码主峰</text>
-          <text class="kv-val">¥{{diag.cyq.main_peak_price}}</text>
+          <number-flow value="{{diag.cyq.main_peak_price}}" decimals="{{2}}" prefix="¥" customClass="kv-val" />
         </view>
+      </view>
+      <view class="magic-bar-track" style="margin-top:16rpx;height:10rpx">
+        <view class="magic-bar-fill" style="width: {{diag.cyq.profit_ratio}}%;"></view>
       </view>
     </view>
 
     <!-- 多维正反面因子分析卡 -->
-    <view class="card" wx:if="{{diag.ai_debate}}">
+    <view class="card motion-enter stagger-6" wx:if="{{diag.ai_debate}}">
       <view class="flex-between" style="margin-bottom:14rpx">
         <text class="sec-head" style="margin-bottom:0">📊 多维正反面因子对比</text>
         <text class="pill-tag" style="color:#FFFFFF;background:{{diag.ai_debate.verdict_color}}">{{diag.ai_debate.verdict}} · {{diag.ai_debate.confidence}}分</text>

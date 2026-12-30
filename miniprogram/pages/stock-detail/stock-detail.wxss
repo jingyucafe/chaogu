@@ -55,12 +55,27 @@
   color: #E53935;
   border: 2rpx solid #F4A3A3;
   font-weight: 600;
+  transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms ease,
+    border-color 220ms ease,
+    transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .wl-btn-active {
-  background: #E53935;
-  color: #FFFFFF;
-  border-color: #E53935;
+  background: linear-gradient(135deg, #F36464 0%, #DF3434 100%) !important;
+  color: #FFFFFF !important;
+  border-color: #E53935 !important;
+  box-shadow: 0 6rpx 16rpx rgba(229, 57, 53, 0.28) !important;
+}
+
+.wl-pop {
+  animation: wlSpringPop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes wlSpringPop {
+  0% { transform: scale(0.92); }
+  55% { transform: scale(1.08); }
+  100% { transform: scale(1); }
 }
 
 .paper-btn {
@@ -92,6 +107,8 @@
 
 .score-pill {
   margin-left: auto;
+  display: inline-flex;
+  align-items: baseline;
   font-size: 23rpx;
   font-weight: 700;
   background: #FFFFFF;
@@ -130,15 +147,34 @@
   padding: 20rpx 18rpx;
 }
 
+/* Motion layoutId 风格连续滑行分段控件 */
 .mode-tabs {
+  position: relative;
   display: flex;
-  background: #F3F4F6;
-  border-radius: 14rpx;
+  background: #F1F4F8;
+  border-radius: 16rpx;
   padding: 6rpx;
   margin-bottom: 16rpx;
 }
 
+.mode-slider {
+  position: absolute;
+  top: 6rpx;
+  left: 6rpx;
+  width: calc(50% - 6rpx);
+  height: 62rpx;
+  border-radius: 12rpx;
+  background: #FFFFFF;
+  box-shadow: 0 4rpx 14rpx rgba(15, 23, 42, 0.08), inset 0 2rpx 0 rgba(255, 255, 255, 0.9);
+  will-change: transform;
+  transition: transform 320ms cubic-bezier(0.34, 1.24, 0.64, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
 .mode-tab {
+  position: relative;
+  z-index: 1;
   flex: 1;
   text-align: center;
   height: 62rpx;
@@ -146,13 +182,13 @@
   font-size: 26rpx;
   font-weight: 600;
   color: #6B7280;
-  border-radius: 10rpx;
+  border-radius: 12rpx;
+  transition: color 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mode-active {
-  background: #FFFFFF;
   color: #E53935;
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.06);
+  font-weight: 700;
 }
 
 .signal-bar {
@@ -163,6 +199,21 @@
   padding: 14rpx 16rpx;
   border-radius: 14rpx;
   margin-bottom: 14rpx;
+}
+
+.signal-swap {
+  animation: sigFadeIn 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes sigFadeIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6rpx, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 .sig-badge {

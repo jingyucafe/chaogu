@@ -29,6 +29,17 @@
   align-items: center;
   justify-content: center;
   font-size: 62rpx;
+  animation: whaleFloat 6.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  will-change: transform;
+}
+
+@keyframes whaleFloat {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -8rpx, 0);
+  }
 }
 
 .strategy-card {

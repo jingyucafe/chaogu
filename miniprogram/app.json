@@ -58,6 +58,12 @@
       }
     ]
   },
+  "usingComponents": {
+    "number-flow": "/components/number-flow/number-flow",
+    "animate-switch": "/components/animate-switch/animate-switch",
+    "animate-button": "/components/animate-button/animate-button",
+    "sortable-watchlist": "/components/sortable-watchlist/sortable-watchlist"
+  },
   "style": "v2",
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents"

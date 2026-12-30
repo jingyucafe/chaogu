@@ -1,31 +1,38 @@
 <view class="home-page">
-  <!-- 顶部品牌柔光区 -->
+  <!-- 顶部品牌柔光区（React Bits 低速极光底图 + SplitText 逐字入场） -->
   <view class="hero-bg">
     <view class="brand-header">
       <view class="brand-title-row">
-        <text class="brand-title">鲸鱼看盘笔记</text>
-        <text class="brand-badge" bindtap="goLab">参数实验室 ⚙</text>
+        <view class="brand-title rb-split-title">
+          <text
+            class="rb-char"
+            wx:for="{{brandChars}}"
+            wx:key="index"
+            style="animation-delay: {{index * 38}}ms;"
+          >{{item}}</text>
+        </view>
+        <text class="brand-badge liquid-pill motion-press" bindtap="goLab">参数实验室 ⚙</text>
       </view>
-      <text class="brand-slogan">{{tradingSessionLabel || '公开数据指标学习 · 量化模型笔记'}} · {{dataSource === 'eastmoney_live' ? '🟢 实时同步' : (dataSource === 'demo_snapshot' ? '🟡 演示数据' : '⚪ 离线引擎')}}</text>
+      <text class="brand-slogan motion-enter stagger-1">{{tradingSessionLabel || '公开数据指标学习 · 量化模型笔记'}} · {{dataSource === 'eastmoney_live' ? '🟢 实时同步' : (dataSource === 'demo_snapshot' ? '🟡 演示数据' : '⚪ 离线引擎')}}</text>
     </view>
 
-    <!-- 搜索栏 -->
-    <view class="search-bar" bindtap="goSearch">
+    <!-- Liquid Glass 悬浮搜索栏 -->
+    <view class="search-bar liquid-glass motion-press motion-enter stagger-1" bindtap="goSearch">
       <text class="search-icon">🔍</text>
       <text class="search-placeholder">搜索标的编码 / 名称 / 简拼 / 行业</text>
     </view>
 
-    <!-- 三大公开数据复盘笔记 -->
-    <view class="entry-grid">
-      <view class="entry-card" data-key="morning" bindtap="goResearch">
+    <!-- 三大公开数据复盘笔记（Liquid Glass + 错峰入场 + 弹性按压） -->
+    <view class="entry-grid motion-enter stagger-2">
+      <view class="entry-card liquid-glass motion-press" data-key="morning" bindtap="goResearch">
         <view class="entry-icon icon-book">📖</view>
         <text class="entry-title">市场早间笔记</text>
       </view>
-      <view class="entry-card" data-key="chief" bindtap="goResearch">
+      <view class="entry-card liquid-glass motion-press" data-key="chief" bindtap="goResearch">
         <view class="entry-icon icon-chat">💬</view>
         <text class="entry-title">宏观行业观察</text>
       </view>
-      <view class="entry-card" data-key="lhb" bindtap="goResearch">
+      <view class="entry-card liquid-glass motion-press" data-key="lhb" bindtap="goResearch">
         <view class="entry-icon icon-lhb">🏆</view>
         <text class="entry-title">公开席位复盘</text>
       </view>
@@ -34,32 +41,42 @@
 
   <view class="page-pad">
     <!-- 条件筛选模型 Bento 卡片区 -->
-    <view class="section-title">
+    <view class="section-title motion-enter stagger-2">
       <text>条件筛选模型</text>
-      <text class="section-sub" bindtap="goLab">自定义8条因子规则 ›</text>
+      <text class="section-sub motion-press" bindtap="goLab">自定义8条因子规则 ›</text>
     </view>
 
-    <view class="quant-bento">
-      <!-- 左侧大卡：尾盘条件筛选模型 -->
-      <view class="bento-left" bindtap="goStrategy" data-key="tail">
+    <view class="quant-bento motion-enter stagger-3">
+      <!-- 左侧大卡：尾盘条件筛选模型（NumberFlow 滚动指标 + Magic UI 微光主按钮） -->
+      <view class="bento-left motion-press" bindtap="goStrategy" data-key="tail">
         <view class="bento-laurel">🌿 尾盘条件模型 🌿</view>
         <text class="bento-desc">量价多因子条件统计</text>
         <view class="bento-metrics">
           <view class="metric-item">
-            <text class="metric-val text-up">{{tail.win_rate}}%</text>
+            <number-flow
+              value="{{tail.win_rate}}"
+              decimals="{{2}}"
+              suffix="%"
+              customClass="metric-val text-up"
+            />
             <text class="metric-lbl">样本正反馈比</text>
           </view>
           <view class="metric-item">
-            <text class="metric-val text-up">{{tail.max_gain}}%</text>
+            <number-flow
+              value="{{tail.max_gain}}"
+              decimals="{{2}}"
+              suffix="%"
+              customClass="metric-val text-up"
+            />
             <text class="metric-lbl">历史波动参考</text>
           </view>
         </view>
-        <view class="btn-primary bento-btn">运行条件筛选</view>
+        <view class="btn-primary bento-btn magic-shimmer">运行条件筛选</view>
       </view>
 
       <!-- 右侧两张小卡 -->
       <view class="bento-right">
-        <view class="bento-small" bindtap="goStrategy" data-key="early">
+        <view class="bento-small motion-press" bindtap="goStrategy" data-key="early">
           <view>
             <text class="small-title">开盘异动模型</text>
             <text class="small-sub">竞价量能条件统计</text>
@@ -67,7 +84,7 @@
           <text class="small-icon">⚡</text>
         </view>
 
-        <view class="bento-small bento-small-bottom" bindtap="switchQuantTab">
+        <view class="bento-small bento-small-bottom motion-press" bindtap="switchQuantTab">
           <view>
             <text class="small-title">全部指标模型</text>
             <text class="small-sub">查看全部 ›</text>
@@ -78,12 +95,12 @@
     </view>
 
     <!-- 技术指标学习区 -->
-    <view class="section-title">
+    <view class="section-title motion-enter stagger-4">
       <text>技术指标学习</text>
       <text class="section-sub">输入代码查看K线与CYQ指标</text>
     </view>
 
-    <view class="indicator-banner ind-sqsm" data-key="shiquanshimei" bindtap="goIndicator">
+    <view class="indicator-banner ind-sqsm motion-press motion-enter stagger-4" data-key="shiquanshimei" bindtap="goIndicator">
       <view class="ind-left">
         <text class="ind-title">十全十美指标</text>
         <view class="ind-slogan">
@@ -98,7 +115,7 @@
       </view>
     </view>
 
-    <view class="indicator-banner ind-qsw" data-key="qushiwang" bindtap="goIndicator">
+    <view class="indicator-banner ind-qsw motion-press motion-enter stagger-5" data-key="qushiwang" bindtap="goIndicator">
       <view class="ind-left">
         <text class="ind-title ind-title-gold">趋势通道指标</text>
         <view class="ind-slogan">
@@ -112,57 +129,69 @@
       </view>
     </view>
 
-    <!-- 市场公开数据备忘录 -->
-    <view class="news-card card">
-      <view class="news-tabs">
+    <!-- 市场公开数据备忘录（Motion layoutId 风格连续滑行 Tab 指示条） -->
+    <view class="news-card card motion-enter stagger-6">
+      <view class="news-tabs-wrap">
+        <view class="news-tabs">
+          <view
+            wx:for="{{newsChannels}}"
+            wx:key="key"
+            class="news-tab {{activeChannel === item.key ? 'news-tab-active' : ''}}"
+            data-channel="{{item.key}}"
+            data-index="{{index}}"
+            bindtap="switchNewsChannel"
+          >
+            <text>{{item.label}}</text>
+          </view>
+        </view>
+        <!-- Motion 风格丝滑平移指示条 -->
         <view
-          wx:for="{{newsChannels}}"
-          wx:key="key"
-          class="news-tab {{activeChannel === item.key ? 'news-tab-active' : ''}}"
-          data-channel="{{item.key}}"
-          bindtap="switchNewsChannel"
+          class="news-tab-glide"
+          style="width: {{100 / newsChannels.length}}%; transform: translate3d({{activeChannelIndex * 100}}%, 0, 0);"
         >
-          <text>{{item.label}}</text>
-          <view wx:if="{{activeChannel === item.key}}" class="news-tab-bar"></view>
+          <view class="news-tab-bar-pill"></view>
         </view>
       </view>
 
       <!-- 盘面备忘时间轴 -->
-      <block wx:if="{{activeChannel === '7x24'}}">
-        <view class="news-date-head">
-          <text class="date-badge">记</text>
-          <text class="date-text">市场公开数据备忘（共 {{newsList.length}} 条）</text>
-        </view>
-        <view class="timeline-list">
-          <view class="timeline-item" wx:for="{{displayedNews}}" wx:key="id">
-            <view class="tl-dot-col">
-              <view class="tl-dot {{item.important ? 'tl-dot-red' : ''}}"></view>
-              <view class="tl-line"></view>
-            </view>
-            <view class="tl-body">
-              <text class="tl-time">{{item.time}}</text>
-              <text class="tl-content {{item.important ? 'tl-important' : ''}}">{{item.content}}</text>
+      <view class="news-content-stage {{newsSwitching ? 'news-stage-fade' : ''}}">
+        <block wx:if="{{activeChannel === '7x24'}}">
+          <view class="news-date-head">
+            <text class="date-badge">记</text>
+            <text class="date-text">市场公开数据备忘（共 {{newsList.length}} 条）</text>
+          </view>
+          <view class="timeline-list">
+            <view class="timeline-item" wx:for="{{displayedNews}}" wx:key="id">
+              <view class="tl-dot-col">
+                <view class="tl-dot {{item.important ? 'tl-dot-red' : ''}}"></view>
+                <view class="tl-line"></view>
+              </view>
+              <view class="tl-body">
+                <text class="tl-time">{{item.time}}</text>
+                <text class="tl-content {{item.important ? 'tl-important' : ''}}">{{item.content}}</text>
+              </view>
             </view>
           </view>
-        </view>
-      </block>
+        </block>
 
-      <!-- 宏观 / 公告 / 行业 公开备忘列表 -->
-      <block wx:else>
-        <view class="article-feed">
-          <view class="feed-item" wx:for="{{displayedNews}}" wx:key="id">
-            <text class="feed-title">{{item.title}}</text>
-            <text class="feed-meta">{{item.source}}  {{item.time}}</text>
+        <!-- 宏观 / 公告 / 行业 公开备忘列表 -->
+        <block wx:else>
+          <view class="article-feed">
+            <view class="feed-item" wx:for="{{displayedNews}}" wx:key="id">
+              <text class="feed-title">{{item.title}}</text>
+              <text class="feed-meta">{{item.source}}  {{item.time}}</text>
+            </view>
           </view>
-        </view>
-      </block>
+        </block>
+      </view>
 
       <view
         wx:if="{{newsList.length > 8}}"
         bindtap="toggleNewsExpand"
-        style="text-align:center;padding:18rpx 0 6rpx;font-size:24rpx;color:#E53935;font-weight:700;border-top:1rpx solid #F3F4F6;margin-top:8rpx"
+        class="news-expand-btn motion-press"
       >
-        {{newsExpanded ? '收起部分记录 ▴' : '展开全部 ' + newsList.length + ' 条记录 ▾'}}
+        <text>{{newsExpanded ? '收起部分记录' : '展开全部 ' + newsList.length + ' 条记录'}}</text>
+        <text class="motion-chevron {{newsExpanded ? 'motion-chevron-open' : ''}}">▾</text>
       </view>
     </view>
 

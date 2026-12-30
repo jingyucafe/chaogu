@@ -248,6 +248,22 @@ Page({
     wx.navigateTo({ url: '/pages/strategy-lab/strategy-lab' });
   },
 
+  onWatchlistReorder(e) {
+    const nextList = (e.detail && e.detail.items) || [];
+    const app = getApp();
+    if (app && app.setWatchlist) {
+      app.setWatchlist(nextList);
+    }
+    this.setData({ watchlist: nextList });
+  },
+
+  onWatchlistSelect(e) {
+    const code = e.detail && e.detail.code;
+    if (code) {
+      wx.navigateTo({ url: `/pages/stock-detail/stock-detail?code=${code}` });
+    }
+  },
+
   goStock(e) {
     const code = e.currentTarget.dataset.code;
     wx.navigateTo({ url: `/pages/stock-detail/stock-detail?code=${code}` });

@@ -1,0 +1,20 @@
+<view
+  class="ab-btn ab-{{variant}} ab-st-{{status}} {{shimmer && status === 'idle' ? 'ab-shimmer' : ''}} {{customClass}}"
+  style="{{customStyle}}"
+  bindtap="onTap"
+>
+  <view class="ab-shine-layer" wx:if="{{shimmer && status === 'idle'}}"></view>
+
+  <!-- 图标居中状态槽：三态叠层无缝切换，按钮宽度与文字基线零抖动 -->
+  <view class="ab-icon-slot" wx:if="{{icon || status !== 'idle'}}">
+    <text class="ab-slot-item {{status === 'idle' ? 'ab-in' : 'ab-out'}}">{{icon}}</text>
+    <view class="ab-slot-item ab-spinner-wrap {{status === 'loading' ? 'ab-in' : 'ab-out'}}">
+      <view class="ab-spinner"></view>
+    </view>
+    <view class="ab-slot-item ab-check-wrap {{status === 'success' ? 'ab-in-pop' : 'ab-out'}}">
+      <text class="ab-check">✓</text>
+    </view>
+  </view>
+
+  <text class="ab-label">{{status === 'loading' ? loadingText : (status === 'success' ? successText : text)}}</text>
+</view>

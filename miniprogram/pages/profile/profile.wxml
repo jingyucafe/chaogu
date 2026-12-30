@@ -5,8 +5,8 @@
       <text class="brand-slogan">公开数据指标学习 · 量化模型笔记</text>
     </view>
 
-    <!-- 登录/用户信息区（仅用于云端同步个人笔记，不强制登录） -->
-    <view class="user-row" bindtap="handleAuth">
+    <!-- 登录/用户信息区（Liquid Glass 浮层） -->
+    <view class="user-row liquid-glass motion-press motion-enter" bindtap="handleAuth">
       <view class="avatar">🐳</view>
       <view class="user-info">
         <view class="user-name-row">
@@ -23,12 +23,13 @@
 
   <view class="page-pad">
     <!-- 个人研究追踪账本 -->
-    <view class="card" wx:if="{{portfolio}}">
+    <view class="card motion-enter stagger-1" wx:if="{{portfolio}}">
       <view class="wl-head">
         <text class="wl-title">📝 个人研究追踪账本</text>
-        <text class="port-pnl {{portfolio.summary.total_pnl_pct >= 0 ? 'text-up' : 'text-down'}}">
-          {{portfolio.summary.total_pnl_pct >= 0 ? '+' : ''}}{{portfolio.summary.total_pnl_pct}}%（已结{{portfolio.summary.closed_count || 0}}条）
-        </text>
+        <view class="port-pnl {{portfolio.summary.total_pnl_pct >= 0 ? 'text-up' : 'text-down'}}" style="display:flex;align-items:baseline">
+          <number-flow value="{{portfolio.summary.total_pnl_pct}}" decimals="{{2}}" showPlus="{{true}}" suffix="%" />
+          <text>（已结{{portfolio.summary.closed_count || 0}}条）</text>
+        </view>
       </view>
       <block wx:if="{{portfolio.open_positions.length > 0}}">
         <view class="port-row" wx:for="{{portfolio.open_positions}}" wx:key="id">
@@ -38,8 +39,8 @@
               <text class="wl-code">{{item.code}} · 记录价¥{{item.entry_price}}</text>
             </view>
             <view class="port-right">
-              <text class="wl-pct {{item.pnl_pct >= 0 ? 'text-up' : 'text-down'}}">{{item.pnl_pct >= 0 ? '+' : ''}}{{item.pnl_pct}}%</text>
-              <text class="close-btn" data-id="{{item.id}}" data-name="{{item.name}}" data-price="{{item.current_price}}" bindtap="closePaperPos">归档</text>
+              <text class="wl-pct tabular-nums {{item.pnl_pct >= 0 ? 'text-up' : 'text-down'}}">{{item.pnl_pct >= 0 ? '+' : ''}}{{item.pnl_pct}}%</text>
+              <text class="close-btn motion-press" data-id="{{item.id}}" data-name="{{item.name}}" data-price="{{item.current_price}}" bindtap="closePaperPos">归档</text>
             </view>
           </view>
           <view class="port-meta">
@@ -53,32 +54,21 @@
       </view>
     </view>
 
-    <!-- 我的自选观察列表 -->
-    <view class="card" wx:if="{{watchlist.length > 0}}">
+    <!-- 我的自选观察列表（dnd kit 风格拖拽排序：相邻项提前让位 + 松手自然落位） -->
+    <view class="card motion-enter stagger-2" wx:if="{{watchlist.length > 0}}">
       <view class="wl-head">
         <text class="wl-title">⭐ 我的自选观察（{{watchlist.length}}）</text>
-        <text class="text-muted" style="font-size:22rpx">点击查指标</text>
+        <text class="text-muted" style="font-size:21rpx">{{watchlist.length > 1 ? '按住左侧 ⋮⋮ 拖拽排序' : '点击查指标'}}</text>
       </view>
-      <view
-        class="wl-row"
-        wx:for="{{watchlist}}"
-        wx:key="code"
-        data-code="{{item.code}}"
-        bindtap="goStock"
-      >
-        <view>
-          <text class="wl-name">{{item.name}}</text>
-          <text class="wl-code">{{item.code}}</text>
-        </view>
-        <view class="wl-right">
-          <text class="wl-price">¥{{item.price}}</text>
-          <text class="wl-pct {{item.pct >= 0 ? 'text-up' : 'text-down'}}">{{item.pct >= 0 ? '+' : ''}}{{item.pct}}%</text>
-        </view>
-      </view>
+      <sortable-watchlist
+        items="{{watchlist}}"
+        bind:reorder="onWatchlistReorder"
+        bind:select="onWatchlistSelect"
+      />
     </view>
 
     <!-- 参数实验室入口 -->
-    <view class="card menu-card" bindtap="goLab">
+    <view class="card menu-card motion-press motion-enter stagger-3" bindtap="goLab">
       <view class="menu-left">
         <text class="menu-icon">🧪</text>
         <view>
@@ -90,10 +80,10 @@
     </view>
 
     <!-- 自定义研究清单（CSV 文本导入与 CYQ 参考位测算） -->
-    <view class="card">
+    <view class="card motion-enter stagger-4">
       <view class="wl-head">
         <text class="wl-title">📊 自定义研究清单（CSV 导入）</text>
-        <text class="csv-trigger" bindtap="openBrokerCsv">+ 粘贴CSV导入</text>
+        <text class="csv-trigger motion-press" bindtap="openBrokerCsv">+ 粘贴CSV导入</text>
       </view>
       <block wx:if="{{brokerPositions.length > 0}}">
         <view class="port-row" wx:for="{{brokerPositions}}" wx:key="code">
@@ -104,7 +94,7 @@
               <text class="wl-code" style="display:block">{{item.code}} · {{item.shares}}股 · 基准价¥{{item.entry_price}}</text>
             </view>
             <view class="port-right">
-              <text class="wl-pct {{item.pnl_pct >= 0 ? 'text-up' : 'text-down'}}">{{item.pnl_pct >= 0 ? '+' : ''}}{{item.pnl_pct}}%</text>
+              <text class="wl-pct tabular-nums {{item.pnl_pct >= 0 ? 'text-up' : 'text-down'}}">{{item.pnl_pct >= 0 ? '+' : ''}}{{item.pnl_pct}}%</text>
             </view>
           </view>
           <view class="port-meta">
@@ -119,7 +109,7 @@
     </view>
 
     <!-- 飞书个人笔记同步 -->
-    <view class="card menu-card" bindtap="triggerFeishuSync">
+    <view class="card menu-card motion-press motion-enter stagger-5" bindtap="triggerFeishuSync">
       <view class="menu-left">
         <text class="menu-icon">📨</text>
         <view>
@@ -131,7 +121,7 @@
     </view>
 
     <!-- 多源公开数据接口状态 -->
-    <view class="card" wx:if="{{dataSources.length > 0}}">
+    <view class="card motion-enter stagger-6" wx:if="{{dataSources.length > 0}}">
       <view class="wl-head">
         <text class="wl-title">🔌 公开数据源适配状态</text>
         <text class="wl-code">共 {{dataSources.length}} 路</text>
@@ -146,7 +136,7 @@
     </view>
 
     <!-- 标准功能菜单 -->
-    <view class="card menu-card" bindtap="openFeedback">
+    <view class="card menu-card motion-press" bindtap="openFeedback">
       <view class="menu-left">
         <text class="menu-icon">✍️</text>
         <text class="menu-title">建议与反馈</text>
@@ -154,7 +144,7 @@
       <text class="menu-arrow">›</text>
     </view>
 
-    <view class="card menu-card" bindtap="openAbout">
+    <view class="card menu-card motion-press" bindtap="openAbout">
       <view class="menu-left">
         <text class="menu-icon">🐳</text>
         <text class="menu-title">关于与免责声明</text>
@@ -162,7 +152,7 @@
       <text class="menu-arrow">›</text>
     </view>
 
-    <view class="card menu-card" bindtap="openSettings">
+    <view class="card menu-card motion-press" bindtap="openSettings">
       <view class="menu-left">
         <text class="menu-icon">⚙️</text>
         <view>

@@ -1,51 +1,54 @@
 <view class="sd-page">
   <view class="hero-bg sd-hero">
     <view class="flex-between">
-      <view>
+      <view class="motion-enter">
         <text class="sd-title">{{detail.title}}</text>
         <text class="sd-sub">✔ {{detail.subtitle}}</text>
       </view>
-      <view wx:if="{{strategyKey === 'tail'}}" class="lab-pill" bindtap="goLab">⚙ 调优8条规则</view>
+      <view wx:if="{{strategyKey === 'tail'}}" class="lab-pill liquid-pill motion-press" bindtap="goLab">⚙ 调优8条规则</view>
     </view>
   </view>
 
   <view class="page-pad">
-    <!-- 第0条：市场情绪温度观察灯 -->
-    <view class="card regime-card" wx:if="{{detail.market_regime}}" style="border-left: 8rpx solid {{detail.market_regime.color}}">
+    <!-- 第0条：市场情绪温度观察灯（NumberFlow 动态情绪指数） -->
+    <view class="card regime-card motion-enter stagger-1" wx:if="{{detail.market_regime}}" style="border-left: 8rpx solid {{detail.market_regime.color}}">
       <view class="flex-between">
         <text style="font-weight:800;font-size:27rpx;color:{{detail.market_regime.color}}">市场情绪观察：{{detail.market_regime.badge}}</text>
-        <text class="text-muted" style="font-size:22rpx">情绪指数 {{detail.market_regime.temperature}} 分</text>
+        <view class="text-muted" style="font-size:22rpx;display:flex;align-items:baseline;gap:4rpx">
+          <text>情绪指数</text>
+          <number-flow value="{{detail.market_regime.temperature}}" decimals="{{0}}" suffix=" 分" customStyle="font-weight:800;color:{{detail.market_regime.color}}" />
+        </view>
       </view>
       <text style="display:block;font-size:22rpx;color:#4B5563;margin-top:8rpx;line-height:1.5">环境评估：{{detail.market_regime.suggested_position}} · {{detail.market_regime.advice}}</text>
     </view>
 
-    <!-- 日期切换条 -->
-    <view class="date-bar card">
-      <text class="date-nav {{dateIndex <= 0 ? 'date-disabled' : ''}}" bindtap="prevDate">‹ 上一日</text>
+    <!-- 日期切换条（Liquid Glass + 弹性按压） -->
+    <view class="date-bar card liquid-glass motion-enter stagger-1">
+      <text class="date-nav motion-press {{dateIndex <= 0 ? 'date-disabled' : ''}}" bindtap="prevDate">‹ 上一日</text>
       <picker mode="selector" range="{{availableDates}}" value="{{dateIndex}}" bindchange="onPickDate">
-        <view class="date-current">{{tradeDate}} ▾</view>
+        <view class="date-current motion-press tabular-nums">{{tradeDate}} ▾</view>
       </picker>
-      <text class="date-nav {{dateIndex >= availableDates.length - 1 ? 'date-disabled' : ''}}" bindtap="nextDate">下一日 ›</text>
+      <text class="date-nav motion-press {{dateIndex >= availableDates.length - 1 ? 'date-disabled' : ''}}" bindtap="nextDate">下一日 ›</text>
     </view>
 
-    <!-- 历史回测统计卡 -->
-    <view class="perf-banner">
+    <!-- 历史回测统计卡（NumberFlow 逐位滚动 + Magic UI 柔和流光） -->
+    <view class="perf-banner magic-shimmer motion-enter stagger-2">
       <view class="perf-col">
-        <text class="perf-num">{{detail.win_rate}}%</text>
+        <number-flow value="{{detail.win_rate}}" decimals="{{2}}" suffix="%" customClass="perf-num" />
         <text class="perf-lbl">样本正反馈比</text>
       </view>
       <view class="perf-divider"></view>
       <view class="perf-col">
-        <text class="perf-num">{{detail.max_gain}}%</text>
+        <number-flow value="{{detail.max_gain}}" decimals="{{2}}" suffix="%" customClass="perf-num" />
         <text class="perf-lbl">历史波动参考</text>
       </view>
     </view>
 
     <!-- 上一交易日样本 Top 3 -->
-    <view class="card">
+    <view class="card motion-enter stagger-3">
       <view class="box-title">上一交易日匹配样本</view>
       <view
-        class="yest-row"
+        class="yest-row motion-press"
         wx:for="{{detail.yesterday_top}}"
         wx:key="code"
         data-code="{{item.code}}"
@@ -58,30 +61,42 @@
         </view>
         <view class="flex-row">
           <text class="yest-lbl">区间涨幅</text>
-          <text class="yest-gain text-up">+{{item.interval_gain}}%</text>
+          <text class="yest-gain text-up tabular-nums">+{{item.interval_gain}}%</text>
         </view>
       </view>
     </view>
 
-    <!-- 筛选漏斗透明看板 -->
-    <view class="card" wx:if="{{detail.funnel && detail.funnel.length > 0}}">
-      <view class="flex-between" style="margin-bottom:14rpx">
+    <!-- 筛选漏斗透明看板（Motion 零跳变平滑手风琴 + Magic UI 动画漏斗进度条） -->
+    <view class="card motion-enter stagger-4" wx:if="{{funnelWithPct.length > 0}}">
+      <view class="flex-between" bindtap="toggleFunnel" style="padding-bottom:6rpx">
         <text class="box-title" style="margin-bottom:0">条件筛选漏斗</text>
-        <text class="text-muted" style="font-size:22rpx" bindtap="toggleFunnel">{{showFunnel ? '收起 ▴' : '展开详情 ▾'}}</text>
+        <view class="text-muted" style="font-size:22rpx;display:flex;align-items:center">
+          <text>{{showFunnel ? '收起' : '展开详情'}}</text>
+          <text class="motion-chevron {{showFunnel ? 'motion-chevron-open' : ''}}">▾</text>
+        </view>
       </view>
-      <view class="funnel-list" wx:if="{{showFunnel}}">
-        <view class="funnel-item" wx:for="{{detail.funnel}}" wx:key="stage">
-          <view class="funnel-left">
-            <text class="funnel-stage">{{item.stage}}</text>
-            <text class="funnel-rule">{{item.rule}}</text>
+      <view class="motion-collapse {{showFunnel ? 'motion-collapse-open' : ''}}">
+        <view class="motion-collapse-inner">
+          <view class="funnel-list" style="padding-top:12rpx">
+            <view class="funnel-item-wrap" wx:for="{{funnelWithPct}}" wx:key="stage">
+              <view class="funnel-top">
+                <view class="funnel-left">
+                  <text class="funnel-stage">{{item.stage}}</text>
+                  <text class="funnel-rule">{{item.rule}}</text>
+                </view>
+                <number-flow value="{{item.count}}" decimals="{{0}}" suffix=" 只" customClass="funnel-count" duration="{{520}}" />
+              </view>
+              <view class="magic-bar-track">
+                <view class="magic-bar-fill" style="width: {{item.pctWidth}}%;"></view>
+              </view>
+            </view>
           </view>
-          <text class="funnel-count">{{item.count}} 只</text>
         </view>
       </view>
     </view>
 
-    <!-- 开放透明的条件匹配列表（无登录墙/无VIP锁定） -->
-    <view class="card stock-table-card">
+    <!-- 开放透明的条件匹配列表 -->
+    <view class="card stock-table-card motion-enter stagger-5">
       <view class="box-title">条件匹配样本列表（{{detail.stocks.length}} 只）</view>
 
       <view class="tbl-header">
@@ -93,7 +108,7 @@
       </view>
 
       <view
-        class="tbl-row"
+        class="tbl-row motion-press"
         wx:for="{{detail.stocks}}"
         wx:key="code"
         data-code="{{item.code}}"
@@ -113,18 +128,18 @@
             >{{b}}</text>
           </view>
         </view>
-        <text class="col-num s-val">{{item.price}}</text>
-        <text class="col-num s-val {{item.pct>=0?'text-up':'text-down'}}">{{item.pct>=0?'+':''}}{{item.pct}}%</text>
-        <text class="col-num s-val">{{item.amount}}亿</text>
-        <text class="col-num s-val {{item.next_day_high>=0?'text-up':'text-down'}}">{{item.next_day_high>=0?'+':''}}{{item.next_day_high}}%</text>
+        <text class="col-num s-val tabular-nums">{{item.price}}</text>
+        <text class="col-num s-val tabular-nums {{item.pct>=0?'text-up':'text-down'}}">{{item.pct>=0?'+':''}}{{item.pct}}%</text>
+        <text class="col-num s-val tabular-nums">{{item.amount}}亿</text>
+        <text class="col-num s-val tabular-nums {{item.next_day_high>=0?'text-up':'text-down'}}">{{item.next_day_high>=0?'+':''}}{{item.next_day_high}}%</text>
       </view>
     </view>
 
     <!-- 复检过滤警示样本 -->
-    <view class="card" wx:if="{{detail.intercepted && detail.intercepted.length > 0}}">
+    <view class="card motion-enter stagger-6" wx:if="{{detail.intercepted && detail.intercepted.length > 0}}">
       <view class="box-title" style="color:#B45309">🛡 复检规则过滤样本（{{detail.intercepted.length}} 只）</view>
       <view
-        class="inter-row"
+        class="inter-row motion-press"
         wx:for="{{detail.intercepted}}"
         wx:key="code"
         data-code="{{item.code}}"
@@ -132,7 +147,7 @@
       >
         <view class="flex-between">
           <text class="inter-name">{{item.name}}（{{item.code}}）</text>
-          <text class="text-up">+{{item.pct}}%</text>
+          <text class="text-up tabular-nums">+{{item.pct}}%</text>
         </view>
         <view class="inter-warns">
           <text class="warn-chip" wx:for="{{item.warnings}}" wx:for-item="w" wx:key="*this">⚠ {{w}}</text>

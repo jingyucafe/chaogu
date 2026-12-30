@@ -1,0 +1,36 @@
+<view class="sw-list {{draggingIndex >= 0 ? 'sw-active-list' : ''}}">
+  <view
+    class="sw-item {{draggingIndex === index ? (dropping ? 'sw-dropping' : 'sw-dragging') : ''}} {{draggingIndex >= 0 && draggingIndex !== index ? 'sw-sibling' : ''}} {{settling ? 'sw-settling' : ''}}"
+    wx:for="{{items}}"
+    wx:key="code"
+    style="transform: translate3d(0, {{draggingIndex === index ? dragOffsetY : (draggingIndex >= 0 && draggingIndex < targetIndex && index > draggingIndex && index <= targetIndex ? -measuredRowH : (draggingIndex >= 0 && draggingIndex > targetIndex && index >= targetIndex && index < draggingIndex ? measuredRowH : 0))}}px, 0) scale({{draggingIndex === index && !dropping ? 1.025 : 1}});"
+  >
+    <!-- 专用拖拽手柄：按住拖拽不干扰页面正常滑动 -->
+    <view
+      class="sw-handle"
+      wx:if="{{items.length > 1}}"
+      data-index="{{index}}"
+      catch:touchstart="onDragStart"
+      catch:touchmove="onDragMove"
+      catch:touchend="onDragEnd"
+      catch:touchcancel="onDragEnd"
+    >
+      <view class="sw-dots">
+        <view class="sw-dot-row"><view class="sw-dot"></view><view class="sw-dot"></view></view>
+        <view class="sw-dot-row"><view class="sw-dot"></view><view class="sw-dot"></view></view>
+        <view class="sw-dot-row"><view class="sw-dot"></view><view class="sw-dot"></view></view>
+      </view>
+    </view>
+
+    <view class="sw-content" data-code="{{item.code}}" bindtap="onItemTap">
+      <view class="sw-left">
+        <text class="sw-name">{{item.name}}</text>
+        <text class="sw-code">{{item.code}}{{item.sector ? ' · ' + item.sector : ''}}</text>
+      </view>
+      <view class="sw-right">
+        <text class="sw-price">¥{{item.price}}</text>
+        <text class="sw-pct {{item.pct >= 0 ? 'text-up' : 'text-down'}}">{{item.pct >= 0 ? '+' : ''}}{{item.pct}}%</text>
+      </view>
+    </view>
+  </view>
+</view>

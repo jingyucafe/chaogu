@@ -19,11 +19,16 @@
   border-radius: 14rpx;
   padding: 14rpx 10rpx;
   text-align: center;
+  transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 300ms cubic-bezier(0.34, 1.32, 0.64, 1);
 }
 
 .preset-active {
   background: #FEF2F2;
   border-color: #E53935;
+  box-shadow: 0 6rpx 16rpx rgba(229, 57, 53, 0.14);
 }
 
 .preset-title {
@@ -78,6 +83,7 @@
   font-size: 26rpx;
   font-weight: 700;
   color: #1F2430;
+  transition: border-color 180ms ease, background-color 180ms ease;
 }
 
 .sep {
@@ -87,6 +93,7 @@
 
 .action-bar {
   display: flex;
+  align-items: center;
   gap: 18rpx;
   margin: 10rpx 0 24rpx;
 }
@@ -97,20 +104,44 @@
   line-height: 78rpx;
 }
 
-.run-btn {
+.run-btn-wrap {
   flex: 1;
-  height: 82rpx;
-  line-height: 82rpx;
-  font-size: 28rpx;
 }
 
-.funnel-chip {
+.bt-kpi-strip {
   display: flex;
   justify-content: space-between;
   background: #FFF9F8;
-  padding: 12rpx 18rpx;
-  border-radius: 12rpx;
-  margin-bottom: 10rpx;
+  padding: 18rpx 12rpx;
+  border-radius: 16rpx;
+  margin-bottom: 14rpx;
+  text-align: center;
+}
+
+.bt-kpi-cell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.bt-kpi-lbl {
+  font-size: 20rpx;
+  color: #8A92A6;
+  margin-top: 6rpx;
+}
+
+.funnel-chip-wrap {
+  background: #FFF9F8;
+  padding: 14rpx 18rpx 16rpx;
+  border-radius: 14rpx;
+  margin-bottom: 12rpx;
+}
+
+.funnel-chip-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   font-size: 24rpx;
 }
 

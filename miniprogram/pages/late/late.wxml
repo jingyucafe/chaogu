@@ -3,12 +3,12 @@
     <view class="brand-header">
       <view class="brand-title-row">
         <text class="brand-title">鲸鱼看盘笔记</text>
-        <text class="brand-badge" bindtap="goLab">调整8条规则 ⚙</text>
+        <text class="brand-badge liquid-pill motion-press" bindtap="goLab">调整8条规则 ⚙</text>
       </view>
       <text class="brand-slogan">公开数据指标学习 · 量化模型笔记</text>
     </view>
 
-    <view class="landing-head">
+    <view class="landing-head motion-enter">
       <view>
         <text class="landing-title">尾盘条件筛选模型</text>
         <text class="landing-sub">✔ 量价海选4条 + 多维复检4条</text>
@@ -18,7 +18,12 @@
   </view>
 
   <view class="page-pad">
-    <view class="card rank-card" wx:for="{{showcase}}" wx:key="rank">
+    <view
+      class="card rank-card motion-press motion-enter"
+      wx:for="{{showcase}}"
+      wx:key="rank"
+      style="animation-delay: {{60 + index * 65}}ms;"
+    >
       <view class="rank-badge rank-{{item.rank}}">{{item.rank}}</view>
       <view class="rank-body">
         <view class="rank-top">
@@ -28,12 +33,18 @@
         <view class="rank-divider"></view>
         <view class="rank-bottom">
           <text class="rank-label">次日区间振幅参考</text>
-          <text class="rank-gain text-up">+{{item.next_day_high}}%</text>
+          <number-flow
+            value="{{item.next_day_high}}"
+            decimals="{{2}}"
+            showPlus="{{true}}"
+            suffix="%"
+            customClass="rank-gain text-up"
+          />
         </view>
       </view>
     </view>
 
-    <view class="window-box">
+    <view class="window-box motion-enter stagger-4">
       <text class="window-line">统计窗口：交易日 14:30 之后可查看当日条件匹配样本；</text>
       <text class="window-line">数据定格时间：15:00。</text>
     </view>
@@ -42,9 +53,9 @@
       免责声明：本模块仅展示公开历史数据的条件筛选计算过程，仅供学习与量化研究，不构成任何证券投资咨询、荐股或买卖建议。
     </view>
 
-    <view class="cta-wrap">
-      <view class="btn-primary cta-btn" bindtap="goDetail">查看当日筛选样本 ›</view>
-      <view class="lab-link" bindtap="goLab">进入参数实验室 · 自定义调整 8 条筛选条件 ›</view>
+    <view class="cta-wrap motion-enter stagger-5">
+      <view class="btn-primary cta-btn magic-shimmer" bindtap="goDetail">查看当日筛选样本 ›</view>
+      <view class="lab-link motion-press" bindtap="goLab">进入参数实验室 · 自定义调整 8 条筛选条件 ›</view>
     </view>
   </view>
 </view>

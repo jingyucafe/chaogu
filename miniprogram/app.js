@@ -86,6 +86,12 @@ App({
     return inWatchlist;
   },
 
+  setWatchlist(list) {
+    const clean = Array.isArray(list) ? list : [];
+    this.globalData.watchlist = clean;
+    wx.setStorageSync('jy_watchlist', clean);
+  },
+
   isInWatchlist(code) {
     return (this.globalData.watchlist || []).some((item) => item.code === code);
   },

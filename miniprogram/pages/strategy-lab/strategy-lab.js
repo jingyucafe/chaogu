@@ -1,4 +1,18 @@
 const api = require('../../utils/api');
+const { haptic } = require('../../utils/bezier-easing');
+
+function enrichFunnelBars(funnel) {
+  const list = Array.isArray(funnel) ? funnel : [];
+  if (!list.length) return [];
+  const maxCount = Math.max(1, Number(list[0].count) || 1);
+  return list.map((item, idx) => {
+    const c = Math.max(0, Number(item.count) || 0);
+    const ratio = idx === 0
+      ? 100
+      : Math.max(8, Math.min(96, Math.round((Math.log10(c + 1) / Math.log10(maxCount + 1)) * 100)));
+    return Object.assign({}, item, { pctWidth: ratio });
+  });
+}
 
 Page({
   data: {
@@ -25,7 +39,11 @@ Page({
     recommendedKey: 'balanced',
     recommendedName: '震荡标准版',
     result: null,
+    funnelWithPct: [],
     backtest: null,
+    simStatus: 'idle',
+    saveSuccessText: '已保存',
+    backtestStatus: 'idle',
   },
 
   async onLoad() {
@@ -43,10 +61,16 @@ Page({
     this.runSimulation(false);
   },
 
+  onUnload() {
+    if (this._simTimer) clearTimeout(this._simTimer);
+    if (this._btTimer) clearTimeout(this._btTimer);
+  },
+
   applyPreset(e) {
     const key = e.currentTarget.dataset.key;
     const found = this.data.presets.find((p) => p.key === key);
     if (!found || !found.params) return;
+    haptic('light');
     this.setData({
       activePreset: key,
       params: Object.assign({}, this.data.params, found.params),
@@ -57,12 +81,19 @@ Page({
   },
 
   async runBacktest() {
-    wx.showLoading({ title: '60日逐日回测中...' });
+    if (this.data.backtestStatus === 'loading') return;
+    this.setData({ backtestStatus: 'loading' });
     try {
       const report = await api.runBacktest(this.data.params);
-      this.setData({ backtest: report });
-    } finally {
-      wx.hideLoading();
+      haptic('medium');
+      this.setData({ backtest: report, backtestStatus: 'success' });
+      if (this._btTimer) clearTimeout(this._btTimer);
+      this._btTimer = setTimeout(() => {
+        this.setData({ backtestStatus: 'idle' });
+      }, 1800);
+    } catch (e) {
+      this.setData({ backtestStatus: 'idle' });
+      wx.showToast({ title: '回测执行失败，请重试', icon: 'none' });
     }
   },
 
@@ -79,20 +110,48 @@ Page({
     this.setData({ [`params.${field}`]: Boolean(e.detail.value) });
   },
 
+  onRunAndSave() {
+    this.runSimulation(true);
+  },
+
   async runSimulation(shouldSave = true) {
     const saveFlag = typeof shouldSave === 'boolean' ? shouldSave : true;
-    const res = await api.simulateTailStrategy(this.data.params, saveFlag);
-    const app = getApp();
-    if (saveFlag && app) {
-      app.setTailParams(this.data.params);
-      wx.showToast({ title: `已保存！选出 ${res.stocks.length} 只`, icon: 'success' });
+    if (saveFlag) {
+      if (this.data.simStatus === 'loading') return;
+      this.setData({ simStatus: 'loading' });
     }
-    this.setData({ result: res });
+    try {
+      const res = await api.simulateTailStrategy(this.data.params, saveFlag);
+      const app = getApp();
+      this.setData({
+        result: res,
+        funnelWithPct: enrichFunnelBars(res && res.funnel),
+      });
+      if (saveFlag) {
+        if (app) app.setTailParams(this.data.params);
+        haptic('medium');
+        const cnt = (res && res.stocks && res.stocks.length) || 0;
+        this.setData({
+          simStatus: 'success',
+          saveSuccessText: `已保存 · 匹配 ${cnt} 只`,
+        });
+        if (this._simTimer) clearTimeout(this._simTimer);
+        this._simTimer = setTimeout(() => {
+          this.setData({ simStatus: 'idle' });
+        }, 1800);
+      }
+    } catch (e) {
+      if (saveFlag) {
+        this.setData({ simStatus: 'idle' });
+        wx.showToast({ title: '试算失败，请稍后重试', icon: 'none' });
+      }
+    }
   },
 
   resetDefaults() {
     if (!this.data.defaults) return;
-    this.setData({ params: Object.assign({}, this.data.defaults) }, () => {
+    haptic('light');
+    this.setData({ params: Object.assign({}, this.data.defaults), activePreset: 'balanced' }, () => {
       this.runSimulation(true);
     });
   },

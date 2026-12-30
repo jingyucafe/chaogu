@@ -3,26 +3,27 @@
     <view class="brand-header">
       <view class="brand-title-row">
         <text class="brand-title">鲸鱼看盘笔记</text>
-        <text class="brand-badge" bindtap="goLab">自定义参数 ⚙</text>
+        <text class="brand-badge liquid-pill motion-press" bindtap="goLab">自定义参数 ⚙</text>
       </view>
       <text class="brand-slogan">公开数据指标学习 · 量化模型笔记</text>
     </view>
 
-    <view class="quant-head-row">
+    <view class="quant-head-row motion-enter stagger-1">
       <view>
         <text class="quant-big-title">条件筛选模型</text>
         <text class="quant-sub">多因子条件公式实时计算 · 支持自定义学习调优</text>
       </view>
-      <view class="whale-mascot">🐳</view>
+      <view class="whale-mascot liquid-glass">🐳</view>
     </view>
   </view>
 
   <view class="page-pad">
     <view
-      class="warm-card strategy-card"
+      class="warm-card strategy-card motion-press motion-enter"
       wx:for="{{strategies}}"
       wx:key="key"
       data-key="{{item.key}}"
+      style="animation-delay: {{80 + index * 65}}ms;"
       bindtap="goStrategy"
     >
       <view class="st-title">🌿 {{item.title}} 🌿</view>
@@ -32,22 +33,32 @@
 
       <view class="st-metrics">
         <view class="st-m-box">
-          <text class="st-m-val text-up">{{item.win_rate}}%</text>
+          <number-flow
+            value="{{item.win_rate}}"
+            decimals="{{2}}"
+            suffix="%"
+            customClass="st-m-val text-up"
+          />
           <text class="st-m-lbl">样本正反馈比</text>
         </view>
         <view class="st-m-box">
-          <text class="st-m-val text-up">{{item.max_gain}}%</text>
+          <number-flow
+            value="{{item.max_gain}}"
+            decimals="{{2}}"
+            suffix="%"
+            customClass="st-m-val text-up"
+          />
           <text class="st-m-lbl">历史波动参考</text>
         </view>
       </view>
 
       <view class="st-btn-wrap">
-        <view class="btn-primary st-btn">查看模型详情 ›</view>
+        <view class="btn-primary st-btn {{index === 0 ? 'magic-shimmer' : ''}}">查看模型详情 ›</view>
       </view>
     </view>
 
     <!-- 参数实验室快捷入口 -->
-    <view class="card lab-entry" bindtap="goLab">
+    <view class="card lab-entry motion-press motion-enter stagger-4" bindtap="goLab">
       <view>
         <text class="lab-title">🧪 尾盘 8 条核心规则 · 参数调优实验室</text>
         <text class="lab-desc">自由调整涨幅/量比/换手/市值/板块共振等条件参数，实时验证筛选漏斗</text>

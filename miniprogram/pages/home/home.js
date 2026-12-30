@@ -1,7 +1,9 @@
 const api = require('../../utils/api');
+const { haptic } = require('../../utils/bezier-easing');
 
 Page({
   data: {
+    brandChars: ['鲸', '鱼', '看', '盘', '笔', '记'],
     dataSource: 'local_engine',
     tradingSessionLabel: '',
     tail: { win_rate: 83.33, max_gain: 3.23 },
@@ -13,6 +15,8 @@ Page({
       { key: '基金', label: '行业观察' },
     ],
     activeChannel: '7x24',
+    activeChannelIndex: 0,
+    newsSwitching: false,
     newsList: [],
     displayedNews: [],
     newsExpanded: false,
@@ -23,6 +27,7 @@ Page({
   },
 
   onPullDownRefresh() {
+    haptic('light');
     this.loadHome(true).finally(() => wx.stopPullDownRefresh());
   },
 
@@ -50,10 +55,12 @@ Page({
       newsList: all,
       newsExpanded: false,
       displayedNews: all.slice(0, 8),
+      newsSwitching: false,
     });
   },
 
   toggleNewsExpand() {
+    haptic('light');
     const next = !this.data.newsExpanded;
     this.setData({
       newsExpanded: next,
@@ -63,7 +70,14 @@ Page({
 
   switchNewsChannel(e) {
     const channel = e.currentTarget.dataset.channel;
-    this.setData({ activeChannel: channel });
+    const index = Number(e.currentTarget.dataset.index || 0);
+    if (channel === this.data.activeChannel) return;
+    haptic('light');
+    this.setData({
+      activeChannel: channel,
+      activeChannelIndex: index,
+      newsSwitching: true,
+    });
     this.loadNews(channel);
   },
 

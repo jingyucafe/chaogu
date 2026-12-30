@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const { haptic } = require('../../utils/bezier-easing');
 
 Page({
   data: {
@@ -6,6 +7,9 @@ Page({
     mode: 'shiquanshimei',
     diag: null,
     inWatchlist: false,
+    wlPop: false,
+    copyStatus: 'idle',
+    paperStatus: 'idle',
   },
 
   async onLoad(options) {
@@ -22,24 +26,53 @@ Page({
     this.setData({ diag });
   },
 
+  onUnload() {
+    if (this._copyTimer) clearTimeout(this._copyTimer);
+    if (this._paperTimer) clearTimeout(this._paperTimer);
+    if (this._wlTimer) clearTimeout(this._wlTimer);
+  },
+
   switchMode(e) {
     const mode = e.currentTarget.dataset.mode;
+    if (mode === this.data.mode) return;
+    haptic('light');
     this.setData({ mode });
+  },
+
+  copyStockCode() {
+    const diag = this.data.diag;
+    if (!diag || !diag.stock) return;
+    const text = `${diag.stock.code} ${diag.stock.name}`;
+    wx.setClipboardData({
+      data: diag.stock.code,
+      success: () => {
+        haptic('light');
+        this.setData({ copyStatus: 'success' });
+        wx.showToast({ title: `已复制 ${text}`, icon: 'none' });
+        if (this._copyTimer) clearTimeout(this._copyTimer);
+        this._copyTimer = setTimeout(() => {
+          this.setData({ copyStatus: 'idle' });
+        }, 1600);
+      },
+    });
   },
 
   toggleWatchlist() {
     const app = getApp();
     if (!app || !this.data.diag) return;
+    haptic('medium');
     const inWatchlist = app.toggleLocalWatchlist(this.data.diag.stock);
-    this.setData({ inWatchlist });
-    wx.showToast({ title: inWatchlist ? '已加入自选股' : '已移出自选股', icon: 'none' });
+    this.setData({ inWatchlist, wlPop: true });
+    if (this._wlTimer) clearTimeout(this._wlTimer);
+    this._wlTimer = setTimeout(() => this.setData({ wlPop: false }), 380);
+    wx.showToast({ title: inWatchlist ? '已加入自选观察' : '已移出自选观察', icon: 'none' });
   },
 
   async addPaperPosition() {
     const app = getApp();
     const diag = this.data.diag;
-    if (!diag) return;
-    wx.showLoading({ title: '记入研究账本...' });
+    if (!diag || this.data.paperStatus === 'loading') return;
+    this.setData({ paperStatus: 'loading' });
     try {
       if (app && !app.globalData.token) {
         const loginRes = await api.login('量化研究者');
@@ -57,9 +90,16 @@ Page({
         target_pressure: diag.review.chip_pressure,
         note: `8条因子评分${diag.review.score}分记录`,
       });
-      wx.showToast({ title: (res && res.message) || '已加入研究账本', icon: 'success' });
-    } finally {
-      wx.hideLoading();
+      haptic('medium');
+      this.setData({ paperStatus: 'success' });
+      wx.showToast({ title: (res && res.message) || '已加入研究账本', icon: 'none' });
+      if (this._paperTimer) clearTimeout(this._paperTimer);
+      this._paperTimer = setTimeout(() => {
+        this.setData({ paperStatus: 'idle' });
+      }, 1800);
+    } catch (e) {
+      this.setData({ paperStatus: 'idle' });
+      wx.showToast({ title: '记入失败，请重试', icon: 'none' });
     }
   },
 });
